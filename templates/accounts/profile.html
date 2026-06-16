@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% block title %}Profile - {{ request.user.username }}{% endblock %}
+
+{% block content %}
+<div style="max-width:540px;margin:0 auto;padding:12px 14px 80px">
+
+  <!-- Profile Header -->
+  <div class="profile-header">
+    <div class="profile-avatar-lg">
+      {% if profile.avatar %}
+        <img src="{{ profile.avatar.url }}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">
+      {% else %}
+        {{ request.user.username|first|upper }}
+      {% endif %}
+    </div>
+    <div class="profile-info" style="flex:1">
+      <h2>{{ request.user.username }}</h2>
+      <div style="color:var(--text-muted);font-size:13px;margin:2px 0">{{ request.user.email }}</div>
+      <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+        <span class="badge-gold">🪙 {{ profile.coins }} coins</span>
+        {% if profile.daily_streak > 0 %}<span class="badge-red">🔥 {{ profile.daily_streak }} day streak</span>{% endif %}
+      </div>
+    </div>
+    <a href="{% url 'accounts:edit_profile' %}" class="btn-outline btn-sm">✏️ Edit</a>
+  </div>
+
+  <!-- Stats -->
+  <div class="card-2048">
+    <div style="font-size:16px;font-weight:800;margin-bottom:12px">📊 Your Stats</div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-value">{{ profile.highest_score|floatformat:0 }}</div><div class="stat-label">Best Score</div></div>
+      <div class="stat-card"><div class="stat-value">{{ profile.highest_tile }}</div><div class="stat-label">Best Tile</div></div>
+      <div class="stat-card"><div class="stat-value">{{ profile.total_games }}</div><div class="stat-label">Games</div></div>
+      <div class="stat-card"><div class="stat-value">{{ profile.total_wins }}</div><div class="stat-label">Wins</div></div>
+      <div class="stat-card"><div class="stat-value">{{ profile.total_merges }}</div><div class="stat-label">Merges</div></div>
+      <div class="stat-card"><div class="stat-value">{{ profile.longest_combo }}</div><div class="stat-label">Best Combo</div></div>
+    </div>
+  </div>
+
+  <!-- Earnings -->
+  <div class="card-2048">
+    <div style="font-size:16px;font-weight:800;margin-bottom:12px">💰 Earnings</div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-value">₦{{ profile.lifetime_earnings }}</div><div class="stat-label">Lifetime</div></div>
+      <div class="stat-card"><div class="stat-value">₦{{ profile.monthly_earnings }}</div><div class="stat-label">This Month</div></div>
+      <div class="stat-card"><div class="stat-value">{{ profile.total_points }}</div><div class="stat-label">Total Pts</div></div>
+    </div>
+    <a href="{% url 'accounts:withdraw' %}" class="btn-2048 w-100 mt-2">💸 Withdraw Earnings</a>
+  </div>
+
+  <!-- Referral -->
+  <div class="card-2048">
+    <div style="font-size:16px;font-weight:800;margin-bottom:8px">👥 Referral</div>
+    <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px">Invite friends and earn <span style="color:var(--gold)">50 coins</span> per referral!</div>
+    <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-family:monospace;font-size:14px;margin-bottom:10px;word-break:break-all">{{ referral_url }}</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-2048" style="flex:1" onclick="copyReferral()">📋 Copy Link</button>
+      <span class="badge-gold" style="padding:10px 14px">{{ referral_count }} referred</span>
+    </div>
+  </div>
+
+  <!-- Recent Games -->
+  {% if recent_games %}
+  <div class="card-2048">
+    <div style="font-size:16px;font-weight:800;margin-bottom:12px">🎮 Recent Games</div>
+    {% for g in recent_games %}
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)">
+      <div>
+        <div style="font-weight:700">{{ g.score|floatformat:0 }} pts</div>
+        <div style="font-size:12px;color:var(--text-muted)">{{ g.created_at|date:"M d, Y" }}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:13px;color:var(--gold)">Tile: {{ g.highest_tile }}</div>
+        {% if g.is_won %}<span class="badge-gold">WIN</span>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Coin Transactions -->
+  {% if transactions %}
+  <div class="card-2048">
+    <div style="font-size:16px;font-weight:800;margin-bottom:12px">🪙 Coin History</div>
+    {% for tx in transactions %}
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px">
+      <div style="color:var(--text-muted)">{{ tx.description }}</div>
+      <div style="font-weight:700;color:{% if tx.transaction_type == 'credit' %}var(--success){% else %}var(--accent){% endif %}">
+        {% if tx.transaction_type == 'credit' %}+{% else %}-{% endif %}{{ tx.amount }}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Withdrawals -->
+  {% if withdrawals %}
+  <div class="card-2048">
+    <div style="font-size:16px;font-weight:800;margin-bottom:12px">💸 Withdrawal History</div>
+    {% for w in withdrawals %}
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+      <div>
+        <div style="font-weight:700">₦{{ w.amount_naira }}</div>
+        <div style="font-size:12px;color:var(--text-muted)">{{ w.get_payment_method_display }} • {{ w.created_at|date:"M d" }}</div>
+      </div>
+      <span class="{% if w.status == 'approved' %}badge-gold{% else %}badge-red{% endif %}">{{ w.status|title }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+</div>
+<script>
+function copyReferral() {
+  navigator.clipboard.writeText('{{ referral_url }}').then(() => {
+    const btn = event.target;
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy Link', 2000);
+  });
+}
+</script>
+{% endblock %}

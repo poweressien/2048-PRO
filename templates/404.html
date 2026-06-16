@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>404 — Page Not Found | 2048 Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/main.css">
+<style>
+body{display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;background:var(--bg)}
+.err-num{font-size:120px;font-weight:900;background:linear-gradient(135deg,var(--gold),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{filter:drop-shadow(0 0 20px rgba(245,166,35,.3))}50%{filter:drop-shadow(0 0 40px rgba(245,166,35,.6))}}
+.err-title{font-size:22px;font-weight:800;margin:12px 0 8px}
+.err-sub{color:var(--text-muted);font-size:14px;margin-bottom:28px}
+</style>
+</head>
+<body>
+<div>
+  <div class="err-num">404</div>
+  <div class="err-title">Tile not found! 😅</div>
+  <div class="err-sub">This page slid off the board. Let's get you back in the game.</div>
+  <a href="/" class="btn-2048">🎮 Back to Home</a>
+</div>
+</body>
+</html>

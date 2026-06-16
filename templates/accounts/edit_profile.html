@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Edit Profile - 2048 Pro{% endblock %}
+
+{% block content %}
+<div style="max-width:480px;margin:0 auto;padding:14px 14px 80px">
+  <div style="font-size:24px;font-weight:800;margin-bottom:16px">✏️ Edit Profile</div>
+  <div class="card-2048">
+    <form method="post" enctype="multipart/form-data" class="form-2048">
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="form-group">
+        <label>{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}<div style="color:var(--accent);font-size:12px;margin-top:3px">{{ field.errors|first }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <button type="submit" class="btn-2048 w-100 mt-2">💾 Save Changes</button>
+    </form>
+  </div>
+  <a href="{% url 'accounts:profile' %}" class="btn-outline w-100" style="display:block;text-align:center;margin-top:8px">← Back to Profile</a>
+</div>
+{% endblock %}

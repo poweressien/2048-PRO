@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% block title %}Rewards - 2048 Pro{% endblock %}
+
+{% block content %}
+<div style="max-width:540px;margin:0 auto;padding:12px 14px 80px">
+
+  <div style="text-align:center;margin-bottom:20px">
+    <div style="font-size:28px;font-weight:900">🎁 Rewards Center</div>
+    <div style="color:var(--text-muted);font-size:13px">Claim daily rewards and spin the wheel!</div>
+  </div>
+
+  <!-- Daily Reward -->
+  <div class="card-2048" style="border-color:var(--gold);text-align:center">
+    <div style="font-size:40px;margin-bottom:8px">🎁</div>
+    <div style="font-size:18px;font-weight:800;margin-bottom:4px">Daily Reward</div>
+    <div style="color:var(--text-muted);font-size:13px;margin-bottom:6px">
+      Streak: <span style="color:var(--gold);font-weight:700">{{ profile.daily_streak }} days 🔥</span>
+    </div>
+    {% if profile.can_claim_daily %}
+    <div style="color:var(--success);font-size:14px;margin-bottom:12px">✅ Your reward is ready!</div>
+    <button class="btn-2048 w-100" onclick="claimDaily()">🎁 Claim Daily Reward</button>
+    {% else %}
+    <div style="color:var(--text-muted);font-size:13px;margin-bottom:12px">Next reward in:</div>
+    <div style="font-size:22px;font-weight:800;color:var(--gold)" data-countdown="{{ profile.next_daily_in|floatformat:0 }}">Loading...</div>
+    <div style="color:var(--text-muted);font-size:12px;margin-top:4px">Come back tomorrow!</div>
+    {% endif %}
+  </div>
+
+  <!-- Lucky Wheel -->
+  <div class="card-2048" style="text-align:center">
+    <div style="font-size:22px;font-weight:800;margin-bottom:4px">🎡 Lucky Wheel</div>
+    <div style="color:var(--text-muted);font-size:13px;margin-bottom:16px">Spin once per day for prizes!</div>
+
+    <div class="wheel-wrap" style="max-width:280px;margin:0 auto">
+      <div class="wheel-pointer"></div>
+      <canvas id="wheel-canvas" width="260" height="260"></canvas>
+    </div>
+
+    <div style="margin-top:16px">
+      {% if can_spin %}
+      <button class="btn-2048" onclick="spinWheel()" id="spin-btn" style="min-width:160px">🎡 SPIN!</button>
+      {% else %}
+      <div style="color:var(--text-muted);font-size:13px">Next spin in:</div>
+      <div style="font-size:20px;font-weight:800;color:var(--gold)" data-countdown="{{ next_spin_in }}">...</div>
+      {% endif %}
+    </div>
+
+    <div id="spin-result" style="display:none;margin-top:14px;padding:12px;background:rgba(245,166,35,.1);border:1px solid var(--gold);border-radius:10px;font-weight:700;font-size:16px"></div>
+  </div>
+
+  <!-- Missions -->
+  {% if user_missions %}
+  <div class="card-2048">
+    <div style="font-size:18px;font-weight:800;margin-bottom:12px">🎯 Missions</div>
+    {% for um in user_missions %}
+    <div class="mission-card">
+      <div class="mission-header">
+        <div class="mission-icon">{{ um.mission.icon }}</div>
+        <div>
+          <div class="mission-title">{{ um.mission.name }}</div>
+          <div class="mission-desc">{{ um.mission.description }}</div>
+        </div>
+        {% if um.is_completed %}
+        <span class="badge-gold">✅ Done</span>
+        {% endif %}
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:{{ um.progress_percent }}%"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px">
+        <span style="color:var(--text-muted)">{{ um.current_progress }}/{{ um.mission.requirement_value }}</span>
+        <span class="mission-reward">🪙 +{{ um.mission.coin_reward }} coins</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+</div>
+
+<div id="daily-result" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--gold);border-radius:20px;padding:32px;text-align:center;z-index:999;min-width:260px;animation:overlayIn .3s ease">
+  <div style="font-size:48px">🎁</div>
+  <div style="font-size:22px;font-weight:800;margin:8px 0" id="daily-result-text"></div>
+  <button class="btn-outline w-100 mt-2" onclick="document.getElementById('daily-result').style.display='none'">Awesome!</button>
+</div>
+
+<script>
+{% if wheel_prizes %}
+const PRIZES = [{% for p in wheel_prizes %}{ name: "{{ p.name }}", color: "{{ p.color }}", emoji: "{{ p.emoji }}" },{% endfor %}];
+{% else %}
+const PRIZES = [
+  {name:'50 Coins',color:'#f5a623',emoji:'🪙'},
+  {name:'Extra Undo',color:'#3498db',emoji:'↩'},
+  {name:'2x Boost',color:'#e94560',emoji:'🔥'},
+  {name:'100 Coins',color:'#2ecc71',emoji:'💰'},
+  {name:'200 Coins',color:'#9b59b6',emoji:'💎'},
+  {name:'JACKPOT!',color:'#ffd700',emoji:'🎰'},
+];
+{% endif %}
+
+const canvas = document.getElementById('wheel-canvas');
+const ctx = canvas ? canvas.getContext('2d') : null;
+let spinning = false;
+let currentAngle = 0;
+
+function drawWheel(rotation = 0) {
+  if (!ctx) return;
+  const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 6;
+  const sliceAngle = (2 * Math.PI) / PRIZES.length;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  PRIZES.forEach((p, i) => {
+    const start = rotation + i * sliceAngle;
+    const end = start + sliceAngle;
+    ctx.beginPath(); ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = p.color;
+    ctx.fill();
+    ctx.strokeStyle = '#0d0d1a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(start + sliceAngle / 2);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 11px Inter';
+    ctx.fillText(p.emoji + ' ' + (p.name.length > 10 ? p.name.slice(0,10) + '…' : p.name), r - 8, 4);
+    ctx.restore();
+  });
+
+  // Center
+  ctx.beginPath(); ctx.arc(cx, cy, 22, 0, 2 * Math.PI);
+  ctx.fillStyle = '#0d0d1a'; ctx.fill();
+  ctx.strokeStyle = 'var(--gold)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Inter';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('GO!', cx, cy);
+}
+
+drawWheel();
+
+function spinWheel() {
+  if (spinning) return;
+  const btn = document.getElementById('spin-btn');
+  spinning = true;
+  if (btn) { btn.disabled = true; btn.textContent = '🌀 Spinning...'; }
+
+  const totalRotation = (5 + Math.random() * 5) * 2 * Math.PI;
+  const dur = 3500;
+  const start = performance.now();
+
+  const animate = (now) => {
+    const elapsed = now - start;
+    const prog = Math.min(elapsed / dur, 1);
+    const ease = 1 - Math.pow(1 - prog, 3);
+    currentAngle = ease * totalRotation;
+    drawWheel(currentAngle);
+    if (prog < 1) { requestAnimationFrame(animate); return; }
+    spinning = false;
+    callSpinAPI();
+  };
+  requestAnimationFrame(animate);
+}
+
+function callSpinAPI() {
+  fetch('{% url "rewards:spin" %}', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' }
+  }).then(r => r.json()).then(d => {
+    if (d.error) { alert(d.error); return; }
+    const result = document.getElementById('spin-result');
+    result.innerHTML = d.prize_emoji + ' ' + d.prize_name + '<br><small style="color:var(--text-muted)">' + d.award_msg + '</small>';
+    result.style.display = 'block';
+    const btn = document.getElementById('spin-btn');
+    if (btn) { btn.textContent = '✅ Spun!'; }
+  });
+}
+
+function claimDaily() {
+  fetch('{% url "rewards:daily" %}', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' }
+  }).then(r => r.json()).then(d => {
+    if (d.error) { alert(d.error); return; }
+    const res = document.getElementById('daily-result');
+    document.getElementById('daily-result-text').innerHTML = `+${d.coins_earned} Coins!<br><small>Streak: ${d.streak} days 🔥</small>`;
+    res.style.display = 'block';
+    setTimeout(() => location.reload(), 3000);
+  });
+}
+</script>
+{% endblock %}

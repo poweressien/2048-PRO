@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2048 Pro - Play & Earn | Nigeria's #1 Puzzle Game</title>
+<meta name="description" content="Play 2048 Pro, earn coins, and withdraw real money! Compete globally and become a legend.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d0d1a;--card:#1a1a2e;--accent:#e94560;--gold:#f5a623;--text:#f9f6f2}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh;overflow-x:hidden}
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;position:relative}
+.bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(233,69,96,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(233,69,96,.05) 1px,transparent 1px);background-size:40px 40px;z-index:0}
+.hero-content{position:relative;z-index:1;max-width:600px}
+.logo-big{font-size:clamp(60px,15vw,120px);font-weight:900;background:linear-gradient(135deg,var(--gold),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1;margin-bottom:8px;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{filter:drop-shadow(0 0 20px rgba(245,166,35,.3))}50%{filter:drop-shadow(0 0 40px rgba(245,166,35,.6))}}
+.pro-badge{display:inline-block;background:var(--accent);color:#fff;padding:4px 16px;border-radius:20px;font-size:14px;font-weight:700;letter-spacing:2px;margin-bottom:20px}
+.hero-title{font-size:clamp(20px,4vw,32px);font-weight:700;margin-bottom:12px;line-height:1.3}
+.hero-sub{font-size:16px;color:#aaa;margin-bottom:36px;line-height:1.6}
+.cta-buttons{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#c0392b);color:#fff;border:none;padding:16px 36px;border-radius:50px;font-size:18px;font-weight:700;cursor:pointer;text-decoration:none;transition:transform .2s,box-shadow .2s;box-shadow:0 4px 20px rgba(233,69,96,.4)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(233,69,96,.6);color:#fff}
+.btn-secondary{background:transparent;color:var(--gold);border:2px solid var(--gold);padding:14px 32px;border-radius:50px;font-size:18px;font-weight:700;cursor:pointer;text-decoration:none;transition:all .2s}
+.btn-secondary:hover{background:var(--gold);color:var(--bg)}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;padding:40px 20px;max-width:900px;margin:0 auto}
+.feat-card{background:var(--card);border:1px solid #333;border-radius:16px;padding:24px;text-align:center;transition:transform .2s,border-color .2s}
+.feat-card:hover{transform:translateY(-4px);border-color:var(--accent)}
+.feat-icon{font-size:40px;margin-bottom:12px}
+.feat-title{font-weight:700;font-size:16px;margin-bottom:6px}
+.feat-desc{color:#aaa;font-size:13px;line-height:1.5}
+.preview-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-width:200px;margin:30px auto;padding:10px;background:var(--card);border-radius:12px}
+.preview-tile{aspect-ratio:1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;animation:tileFloat 3s ease-in-out infinite}
+.preview-tile:nth-child(2){animation-delay:.2s}.preview-tile:nth-child(3){animation-delay:.4s}.preview-tile:nth-child(5){animation-delay:.6s}
+@keyframes tileFloat{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.stats-row{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;padding:20px;margin-top:10px}
+.stat-item{text-align:center}
+.stat-num{font-size:28px;font-weight:800;color:var(--gold)}
+.stat-label{font-size:12px;color:#aaa}
+.footer{text-align:center;padding:30px;color:#555;font-size:13px}
+.scroll-hint{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);animation:bounce 2s infinite;color:#555;font-size:13px}
+@keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(8px)}}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<div class="hero">
+  <div class="hero-content">
+    <div class="logo-big">2048</div>
+    <div class="pro-badge">PRO PLAY & EARN</div>
+
+    <div class="preview-grid">
+      <div class="preview-tile" style="background:#eee4da;color:#776e65">2</div>
+      <div class="preview-tile" style="background:#f2b179;color:#f9f6f2">8</div>
+      <div class="preview-tile" style="background:#f67c5f;color:#f9f6f2">32</div>
+      <div class="preview-tile" style="background:#edcf72;color:#f9f6f2">128</div>
+      <div class="preview-tile" style="background:#edc22e;color:#f9f6f2">2048</div>
+      <div class="preview-tile" style="background:#f65e3b;color:#f9f6f2">64</div>
+      <div class="preview-tile" style="background:#f59563;color:#f9f6f2">16</div>
+      <div class="preview-tile" style="background:#edc53f;color:#f9f6f2">1024</div>
+    </div>
+
+    <h1 class="hero-title">Nigeria's Most Addictive Puzzle Game 🔥</h1>
+    <p class="hero-sub">Merge tiles, earn real coins, withdraw to your bank.<br>Compete with players worldwide. Daily rewards every 24 hours!</p>
+
+    <div class="cta-buttons">
+      <a href="{% url 'accounts:register' %}" class="btn-primary">🎮 Play Now — It's Free!</a>
+      <a href="{% url 'leaderboard:leaderboard' %}" class="btn-secondary">🏆 Leaderboard</a>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-item"><div class="stat-num">2048+</div><div class="stat-label">Players</div></div>
+      <div class="stat-item"><div class="stat-num">₦50K+</div><div class="stat-label">Paid Out</div></div>
+      <div class="stat-item"><div class="stat-num">∞</div><div class="stat-label">Fun</div></div>
+    </div>
+  </div>
+  <div class="scroll-hint">↓ See features</div>
+</div>
+
+<div class="features">
+  <div class="feat-card">
+    <div class="feat-icon">🎮</div>
+    <div class="feat-title">Premium 2048</div>
+    <div class="feat-desc">Smooth animations, particle explosions, combo multipliers, and epic visual effects</div>
+  </div>
+  <div class="feat-card">
+    <div class="feat-icon">🪙</div>
+    <div class="feat-title">Earn Real Coins</div>
+    <div class="feat-desc">Every point you score converts to coins. Withdraw to GTBank, Opay, PalmPay and more</div>
+  </div>
+  <div class="feat-card">
+    <div class="feat-icon">🏆</div>
+    <div class="feat-title">Global Leaderboards</div>
+    <div class="feat-desc">Daily, weekly, monthly and all-time rankings. Compete to be #1 in Nigeria</div>
+  </div>
+  <div class="feat-card">
+    <div class="feat-icon">🎁</div>
+    <div class="feat-title">Daily Rewards</div>
+    <div class="feat-desc">Login streaks, lucky wheel spins, missions, and special event bonuses</div>
+  </div>
+  <div class="feat-card">
+    <div class="feat-icon">🎡</div>
+    <div class="feat-title">Lucky Wheel</div>
+    <div class="feat-desc">Spin daily for bonus coins, extra undos, score multipliers, and jackpots</div>
+  </div>
+  <div class="feat-card">
+    <div class="feat-icon">🌈</div>
+    <div class="feat-title">9 Themes</div>
+    <div class="feat-desc">Dark, Neon, Galaxy, Fire, Ice, Cyberpunk, Golden, Retro and more to unlock</div>
+  </div>
+</div>
+
+<div class="footer">
+  <p>© 2024 2048 Pro. All rights reserved.</p>
+  <p style="margin-top:6px"><a href="/accounts/register/" style="color:var(--accent)">Start Playing Free</a></p>
+</div>
+</body>
+</html>
