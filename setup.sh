@@ -1,51 +1,39 @@
 #!/bin/bash
-# 2048 Pro — Quick local setup script
 set -e
-
 echo "=============================="
-echo "  2048 Pro — Setup Script"
+echo "  2048 Pro — Local Setup"
 echo "=============================="
 
-# Check Python
-python3 --version || { echo "Python 3 required"; exit 1; }
+python3 --version 2>/dev/null || python --version
 
-# Create venv
+echo ""
 echo "Creating virtual environment..."
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv venv 2>/dev/null || python -m venv venv
 
-# Install deps
+echo "Activating..."
+source venv/bin/activate 2>/dev/null || . venv/Scripts/activate 2>/dev/null || true
+
 echo "Installing dependencies..."
-pip install -r requirements.txt
+pip install -r requirements.txt -q
 
-# Copy env file
 if [ ! -f .env ]; then
   cp .env.example .env
-  echo "Created .env from .env.example — please edit it with your settings"
+  echo "Created .env — edit it if needed"
 fi
 
-# Migrate
 echo "Running migrations..."
-python manage.py migrate
+python manage.py migrate --run-syncdb
 
-# Seed data
-echo "Seeding initial game data..."
+echo "Seeding game data..."
 python manage.py seed_data
 
-# Collect static
 echo "Collecting static files..."
-python manage.py collectstatic --noinput
+python manage.py collectstatic --noinput -v 0
 
 echo ""
 echo "=============================="
-echo "  Setup complete!"
+echo "  Done! Now run:"
+echo "  python manage.py createsuperuser"
+echo "  python manage.py runserver"
+echo "  Open: http://localhost:8000"
 echo "=============================="
-echo ""
-echo "Next steps:"
-echo "  1. Edit .env with your DATABASE_URL, SECRET_KEY, email settings"
-echo "  2. Run: python manage.py createsuperuser"
-echo "  3. Run: python manage.py runserver"
-echo "  4. Visit: http://localhost:8000"
-echo ""
-echo "For the full stack (with Celery + Redis):"
-echo "  docker-compose up --build"

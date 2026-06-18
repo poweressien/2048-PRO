@@ -1,22 +1,33 @@
 {% extends 'base.html' %}
-{% block title %}Edit Profile - 2048 Pro{% endblock %}
-
+{% block title %}Edit Profile — 2048 Pro{% endblock %}
 {% block content %}
-<div style="max-width:480px;margin:0 auto;padding:14px 14px 80px">
-  <div style="font-size:24px;font-weight:800;margin-bottom:16px">✏️ Edit Profile</div>
-  <div class="card-2048">
-    <form method="post" enctype="multipart/form-data" class="form-2048">
+<div class="page">
+  <div class="flex items-center gap-3" style="margin-bottom:20px">
+    <a href="{% url 'accounts:profile' %}" class="btn btn-ghost btn-sm">← Back</a>
+    <div class="page-title" style="margin-bottom:0">Edit Profile</div>
+  </div>
+
+  <div class="card">
+    <form method="post" enctype="multipart/form-data">
       {% csrf_token %}
       {% for field in form %}
       <div class="form-group">
-        <label>{{ field.label }}</label>
-        {{ field }}
-        {% if field.errors %}<div style="color:var(--accent);font-size:12px;margin-top:3px">{{ field.errors|first }}</div>{% endif %}
+        <label class="form-label">{{ field.label }}</label>
+        <input type="{{ field.field.widget.input_type|default:'text' }}"
+               name="{{ field.html_name }}"
+               class="form-input"
+               {% if field.value %}value="{{ field.value }}"{% endif %}
+               {% if field.field.required %}required{% endif %}>
+        {% if field.errors %}
+        <div class="form-error">{{ field.errors|first }}</div>
+        {% endif %}
+        {% if field.help_text %}
+        <div style="font-size:11px;color:var(--text-3);margin-top:3px">{{ field.help_text }}</div>
+        {% endif %}
       </div>
       {% endfor %}
-      <button type="submit" class="btn-2048 w-100 mt-2">💾 Save Changes</button>
+      <button type="submit" class="btn btn-primary btn-w mt-2">Save changes</button>
     </form>
   </div>
-  <a href="{% url 'accounts:profile' %}" class="btn-outline w-100" style="display:block;text-align:center;margin-top:8px">← Back to Profile</a>
 </div>
 {% endblock %}

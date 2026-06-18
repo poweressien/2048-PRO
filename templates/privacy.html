@@ -1,15 +1,18 @@
 {% extends 'base.html' %}
-{% block title %}Privacy Policy - 2048 Pro{% endblock %}
+{% block title %}Privacy Policy — 2048 Pro{% endblock %}
 {% block content %}
-<div style="max-width:680px;margin:0 auto;padding:20px 16px 80px;line-height:1.8">
-  <h1 style="font-size:28px;font-weight:900;margin-bottom:8px">Privacy Policy</h1>
-  <p style="color:var(--text-muted);font-size:13px;margin-bottom:28px">Last updated: January 2025</p>
-
-  {% for section in sections %}
-  <div style="margin-bottom:24px">
-    <h2 style="font-size:18px;font-weight:800;margin-bottom:8px;color:var(--gold)">{{ section.title }}</h2>
-    <p style="color:var(--text-muted);font-size:14px">{{ section.body }}</p>
+<div class="page" style="max-width:640px">
+  <div class="page-title">Privacy Policy</div>
+  <div class="page-sub">Last updated January 2025</div>
+  {% for s in sections %}
+  <div class="card" style="margin-bottom:10px">
+    <div style="font-weight:700;font-size:15px;margin-bottom:6px">{{ s.title }}</div>
+    <div style="font-size:14px;color:var(--text-2);line-height:1.7">{{ s.body }}</div>
   </div>
   {% endfor %}
+  <div class="flex gap-2 mt-2">
+    <a href="{% url 'terms' %}" class="btn btn-ghost btn-sm">Terms &amp; Conditions</a>
+    <a href="/" class="btn btn-ghost btn-sm">Home</a>
+  </div>
 </div>
 {% endblock %}

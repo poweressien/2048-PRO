@@ -10,6 +10,7 @@ urlpatterns = [
     path('terms/', views.terms_view, name='terms'),
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
+    path('auth/', include('allauth.urls')),
     path('game/', include('game.urls')),
     path('leaderboard/', include('leaderboard.urls')),
     path('rewards/', include('rewards.urls')),

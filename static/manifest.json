@@ -1,16 +1,15 @@
 {
-  "name": "2048 Pro Play & Earn",
+  "name": "2048 Pro — Play & Earn",
   "short_name": "2048 Pro",
-  "description": "Play 2048 Pro, earn coins and withdraw real money!",
+  "description": "Merge tiles, earn coins, withdraw real money.",
   "start_url": "/game/",
   "display": "standalone",
-  "background_color": "#0d0d1a",
-  "theme_color": "#e94560",
+  "background_color": "#0c0c0f",
+  "theme_color": "#7c6af0",
   "orientation": "portrait",
   "icons": [
     { "src": "/static/images/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/static/images/icon-512.png", "sizes": "512x512", "type": "image/png" }
   ],
-  "categories": ["games", "entertainment"],
-  "lang": "en"
+  "categories": ["games", "entertainment"]
 }

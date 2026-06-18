@@ -10,24 +10,26 @@ def leaderboard_view(request):
     week_start = today - timezone.timedelta(days=today.weekday())
     month_start = today.replace(day=1)
 
-    daily = LeaderboardEntry.get_top('daily', today)
-    weekly = LeaderboardEntry.get_top('weekly', week_start)
-    monthly = LeaderboardEntry.get_top('monthly', month_start)
-    all_time = LeaderboardEntry.get_top('all_time')
+    daily   = list(LeaderboardEntry.get_top('daily', today))
+    weekly  = list(LeaderboardEntry.get_top('weekly', week_start))
+    monthly = list(LeaderboardEntry.get_top('monthly', month_start))
+    alltime = list(LeaderboardEntry.get_top('all_time'))
 
-    # User ranks
-    def get_rank(qs, user):
-        for i, entry in enumerate(qs, 1):
-            if entry.user == user:
+    def get_rank(entries, user):
+        for i, e in enumerate(entries, 1):
+            if e.user == user:
                 return i
         return None
 
-    daily_list = list(daily)
+    tabs = [
+        ('daily', daily),
+        ('weekly', weekly),
+        ('monthly', monthly),
+        ('alltime', alltime),
+    ]
+
     context = {
-        'daily': daily_list,
-        'weekly': list(weekly),
-        'monthly': list(monthly),
-        'all_time': list(all_time),
-        'user_daily_rank': get_rank(daily_list, request.user),
+        'tabs': tabs,
+        'user_daily_rank': get_rank(daily, request.user),
     }
     return render(request, 'leaderboard/leaderboard.html', context)

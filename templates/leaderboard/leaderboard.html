@@ -1,102 +1,58 @@
 {% extends 'base.html' %}
-{% block title %}Leaderboard - 2048 Pro{% endblock %}
-
+{% block title %}Rankings — 2048 Pro{% endblock %}
 {% block content %}
-<div style="max-width:540px;margin:0 auto;padding:12px 14px 80px">
-
-  <div style="text-align:center;margin-bottom:20px">
-    <div style="font-size:32px;font-weight:900;background:linear-gradient(135deg,var(--gold),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent">🏆 Leaderboard</div>
-    <div style="color:var(--text-muted);font-size:13px">Compete with players worldwide</div>
-    {% if user_daily_rank %}<div style="margin-top:8px"><span class="badge-gold">Your rank today: #{{ user_daily_rank }}</span></div>{% endif %}
+<div class="page">
+  <div class="page-title">Rankings</div>
+  <div class="page-sub">
+    Compete globally — daily, weekly, monthly, all-time
+    {% if user_daily_rank %} · <span style="color:var(--accent)">You're #{{ user_daily_rank }} today</span>{% endif %}
   </div>
 
-  <!-- Tabs -->
-  <div style="display:flex;gap:6px;margin-bottom:16px;overflow-x:auto;scrollbar-width:none">
-    <button class="tab-btn active" onclick="showTab('daily',this)">📅 Daily</button>
-    <button class="tab-btn" onclick="showTab('weekly',this)">📆 Weekly</button>
-    <button class="tab-btn" onclick="showTab('monthly',this)">🗓️ Monthly</button>
-    <button class="tab-btn" onclick="showTab('alltime',this)">🌍 All Time</button>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('daily',this)">Daily</button>
+    <button class="tab-btn" onclick="switchTab('weekly',this)">Weekly</button>
+    <button class="tab-btn" onclick="switchTab('monthly',this)">Monthly</button>
+    <button class="tab-btn" onclick="switchTab('alltime',this)">All time</button>
   </div>
 
-  <style>
-  .tab-btn{background:var(--panel);border:1px solid var(--border);color:var(--text-muted);padding:8px 16px;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:all .2s}
-  .tab-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
-  .lb-section{display:none}.lb-section.active{display:block}
-  </style>
-
-  <!-- Daily -->
-  <div class="lb-section active" id="tab-daily">
-    {% if daily %}
-      {% for entry in daily %}
+  {% for tab_id, entries in tabs %}
+  <div class="tab-content {% if forloop.first %}active{% endif %}" id="tab-{{ tab_id }}">
+    {% if entries %}
+    <div class="lb-list">
+      {% for entry in entries %}
       <div class="lb-row">
-        <div class="lb-rank {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% elif forloop.counter == 3 %}bronze{% endif %}">
-          {% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}#{{ forloop.counter }}{% endif %}
+        <div class="lb-rank {% if forloop.counter == 1 %}r1{% elif forloop.counter == 2 %}r2{% elif forloop.counter == 3 %}r3{% endif %}">
+          {% if forloop.counter == 1 %}1st{% elif forloop.counter == 2 %}2nd{% elif forloop.counter == 3 %}3rd{% else %}#{{ forloop.counter }}{% endif %}
         </div>
         <div class="lb-avatar">{{ entry.user.username|first|upper }}</div>
-        <div style="flex:1">
+        <div style="flex:1;min-width:0">
           <div class="lb-name">{{ entry.user.username }}</div>
-          {% if entry.user.profile.country %}<div class="lb-tile">{{ entry.user.profile.country }}</div>{% endif %}
+          {% if entry.user.profile.country %}<div class="lb-meta">{{ entry.user.profile.country }}</div>{% endif %}
         </div>
-        <div style="text-align:right">
+        <div>
           <div class="lb-score">{{ entry.score|floatformat:0 }}</div>
-          <div class="lb-tile">Tile: {{ entry.highest_tile }}</div>
+          <div class="lb-tile">Tile {{ entry.highest_tile }}</div>
         </div>
       </div>
       {% endfor %}
+    </div>
     {% else %}
-      <div style="text-align:center;padding:40px;color:var(--text-muted)">No scores yet today. Be the first! 🎮</div>
+    <div style="text-align:center;padding:48px;color:var(--text-3)">
+      <div style="font-size:32px;margin-bottom:12px">🏆</div>
+      <div style="font-weight:600;margin-bottom:4px">No scores yet</div>
+      <div style="font-size:13px">Be the first to set a record</div>
+      <a href="{% url 'game:play' %}" class="btn btn-primary btn-sm mt-2">Play now</a>
+    </div>
     {% endif %}
   </div>
-
-  <!-- Weekly -->
-  <div class="lb-section" id="tab-weekly">
-    {% for entry in weekly %}
-    <div class="lb-row">
-      <div class="lb-rank {% if forloop.counter <= 3 %}{% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% else %}bronze{% endif %}{% endif %}">
-        {% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}#{{ forloop.counter }}{% endif %}
-      </div>
-      <div class="lb-avatar">{{ entry.user.username|first|upper }}</div>
-      <div style="flex:1"><div class="lb-name">{{ entry.user.username }}</div></div>
-      <div style="text-align:right"><div class="lb-score">{{ entry.score|floatformat:0 }}</div><div class="lb-tile">Tile: {{ entry.highest_tile }}</div></div>
-    </div>
-    {% empty %}<div style="text-align:center;padding:40px;color:var(--text-muted)">No weekly scores yet!</div>
-    {% endfor %}
-  </div>
-
-  <!-- Monthly -->
-  <div class="lb-section" id="tab-monthly">
-    {% for entry in monthly %}
-    <div class="lb-row">
-      <div class="lb-rank">{% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}#{{ forloop.counter }}{% endif %}</div>
-      <div class="lb-avatar">{{ entry.user.username|first|upper }}</div>
-      <div style="flex:1"><div class="lb-name">{{ entry.user.username }}</div></div>
-      <div style="text-align:right"><div class="lb-score">{{ entry.score|floatformat:0 }}</div><div class="lb-tile">Tile: {{ entry.highest_tile }}</div></div>
-    </div>
-    {% empty %}<div style="text-align:center;padding:40px;color:var(--text-muted)">No monthly scores yet!</div>
-    {% endfor %}
-  </div>
-
-  <!-- All Time -->
-  <div class="lb-section" id="tab-alltime">
-    {% for entry in all_time %}
-    <div class="lb-row">
-      <div class="lb-rank {% if forloop.counter == 1 %}gold{% elif forloop.counter == 2 %}silver{% elif forloop.counter == 3 %}bronze{% endif %}">
-        {% if forloop.counter == 1 %}🥇{% elif forloop.counter == 2 %}🥈{% elif forloop.counter == 3 %}🥉{% else %}#{{ forloop.counter }}{% endif %}
-      </div>
-      <div class="lb-avatar">{{ entry.user.username|first|upper }}</div>
-      <div style="flex:1"><div class="lb-name">{{ entry.user.username }}</div></div>
-      <div style="text-align:right"><div class="lb-score">{{ entry.score|floatformat:0 }}</div><div class="lb-tile">Tile: {{ entry.highest_tile }}</div></div>
-    </div>
-    {% empty %}<div style="text-align:center;padding:40px;color:var(--text-muted)">No scores yet!</div>
-    {% endfor %}
-  </div>
-
+  {% endfor %}
 </div>
+
 <script>
-function showTab(name, btn) {
-  document.querySelectorAll('.lb-section').forEach(s => s.classList.remove('active'));
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('tab-' + id).classList.add('active');
   btn.classList.add('active');
 }
 </script>

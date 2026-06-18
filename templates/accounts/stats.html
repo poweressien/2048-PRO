@@ -1,51 +1,94 @@
 {% extends 'base.html' %}
-{% block title %}Stats - 2048 Pro{% endblock %}
-
+{% block title %}Stats — 2048 Pro{% endblock %}
 {% block content %}
-<div style="max-width:540px;margin:0 auto;padding:12px 14px 80px">
-  <div style="font-size:26px;font-weight:900;margin-bottom:4px">📊 Your Statistics</div>
-  <div style="color:var(--text-muted);font-size:13px;margin-bottom:16px">Total games played: {{ total_games }}</div>
+<div class="page">
+  <div class="page-title">Your Statistics</div>
+  <div class="page-sub">{{ total_games }} games played in total</div>
 
-  <!-- Key Stats -->
-  <div class="stats-grid" style="margin-bottom:14px">
-    <div class="stat-card"><div class="stat-value">{{ profile.highest_score|floatformat:0 }}</div><div class="stat-label">Best Score</div></div>
-    <div class="stat-card"><div class="stat-value">{{ profile.highest_tile }}</div><div class="stat-label">Best Tile</div></div>
-    <div class="stat-card"><div class="stat-value">{{ profile.total_wins }}</div><div class="stat-label">2048 Wins</div></div>
-    <div class="stat-card"><div class="stat-value">{{ profile.longest_combo }}</div><div class="stat-label">Best Combo</div></div>
-    <div class="stat-card"><div class="stat-value">{{ profile.total_merges }}</div><div class="stat-label">Merges</div></div>
-    <div class="stat-card"><div class="stat-value">{{ profile.total_moves }}</div><div class="stat-label">Total Moves</div></div>
+  <!-- Top stats -->
+  <div class="stat-grid" style="margin-bottom:12px">
+    <div class="stat-item">
+      <div class="stat-val text-gold">{{ profile.highest_score|floatformat:0 }}</div>
+      <div class="stat-lbl">Best Score</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val">{{ profile.highest_tile }}</div>
+      <div class="stat-lbl">Best Tile</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val text-green">{{ profile.total_wins }}</div>
+      <div class="stat-lbl">2048 Wins</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val">{{ profile.longest_combo }}</div>
+      <div class="stat-lbl">Best Combo</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val">{{ profile.total_merges }}</div>
+      <div class="stat-lbl">Merges</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-val">{{ profile.total_moves }}</div>
+      <div class="stat-lbl">Moves</div>
+    </div>
   </div>
 
-  <!-- Play Time -->
-  <div class="card-2048">
-    <div style="font-size:16px;font-weight:800;margin-bottom:10px">⏱️ Play Time</div>
-    <div style="font-size:32px;font-weight:900;color:var(--gold)">
-      {% with hrs=profile.total_play_time|divisibleby:3600 %}
-      {{ profile.total_play_time|floatformat:0 }}s
-      {% endwith %}
-    </div>
-    <div style="color:var(--text-muted);font-size:13px;margin-top:4px">
-      ≈ {{ profile.total_play_time|floatformat:0|add:"0" }} seconds total
+  <!-- Play time card -->
+  <div class="card card-dark flex items-center gap-3" style="margin-bottom:12px">
+    <div class="card-icon card-icon-accent">⏱️</div>
+    <div>
+      <div class="card-title">Total Play Time</div>
+      <div style="font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;margin-top:2px">
+        {% with h=profile.total_play_time|divisibleby:3600 %}
+        {{ profile.total_play_time }} seconds
+        {% endwith %}
+      </div>
     </div>
   </div>
 
-  <!-- Recent Games -->
-  <div class="card-2048">
-    <div style="font-size:16px;font-weight:800;margin-bottom:12px">🎮 Recent Games</div>
+  <!-- Win rate card -->
+  {% if total_games > 0 %}
+  <div class="card card-dark" style="margin-bottom:12px">
+    <div class="flex items-center justify-between mb-2">
+      <div class="card-title">Win Rate</div>
+      <div style="font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;color:var(--green)">
+        {% widthratio profile.total_wins total_games 100 %}%
+      </div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill green" style="width:{% widthratio profile.total_wins total_games 100 %}%"></div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Recent games -->
+  {% if games %}
+  <div style="font-weight:600;font-size:14px;margin-bottom:10px">Recent Games</div>
+  <div class="card" style="padding:0;overflow:hidden">
     {% for g in games %}
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+    <div class="flex items-center justify-between"
+         style="padding:13px 16px;border-bottom:1px solid var(--border);{% if forloop.last %}border-bottom:none{% endif %}">
       <div>
-        <div style="font-weight:700;font-size:15px">{{ g.score|floatformat:0 }} pts</div>
-        <div style="font-size:12px;color:var(--text-muted)">{{ g.created_at|date:"M d, Y H:i" }} · {{ g.moves }} moves</div>
+        <div style="font-weight:600;font-size:14px">{{ g.score|floatformat:0 }} pts</div>
+        <div style="font-size:12px;color:var(--text-2);margin-top:2px">
+          {{ g.created_at|date:"M d, Y H:i" }}&nbsp;·&nbsp;{{ g.moves }} moves
+        </div>
       </div>
       <div style="text-align:right">
-        <div style="color:var(--gold);font-weight:700">Tile {{ g.highest_tile }}</div>
-        {% if g.is_won %}<span class="badge-gold" style="font-size:11px">WIN 🏆</span>{% endif %}
+        <div style="font-size:13px;font-weight:600;color:var(--gold)">Tile {{ g.highest_tile }}</div>
+        {% if g.is_won %}
+        <span class="badge badge-green" style="font-size:10px;margin-top:3px">2048 Win</span>
+        {% endif %}
       </div>
     </div>
-    {% empty %}
-    <div style="text-align:center;padding:30px;color:var(--text-muted)">No games yet. <a href="{% url 'game:play' %}" style="color:var(--accent)">Start playing!</a></div>
     {% endfor %}
   </div>
+  {% else %}
+  <div style="text-align:center;padding:48px 0;color:var(--text-3)">
+    <div style="font-size:36px;margin-bottom:12px">🎮</div>
+    <div style="font-weight:600;margin-bottom:4px">No games yet</div>
+    <a href="{% url 'game:play' %}" class="btn btn-primary btn-sm mt-2">Start playing</a>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

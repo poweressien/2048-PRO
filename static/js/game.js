@@ -1,586 +1,536 @@
 /* ============================================================
-   2048 PRO - Full Game Engine
+   2048 PRO — Game Engine v2
    ============================================================ */
+'use strict';
 
-const GRID_SIZE = 4;
+const GRID = 4;
+
 const REACTIONS = {
-  64: 'Nice 😎', 128: 'Brooo 😹💥', 256: 'Madd 🥶🚀',
-  512: 'Insane 🔥', 1024: 'Crazy 😳', 2048: 'LEGEND 👑',
-  4096: 'Monster 😈', 8192: 'GOD MODE ⚡', 16384: 'IMPOSSIBLE 🤯'
+  64: 'Nice.', 128: 'Getting hot.', 256: 'Solid move.',
+  512: 'Insane.', 1024: 'Cracked.', 2048: 'Legend.',
+  4096: 'Monster.', 8192: 'God mode.', 16384: 'Impossible.'
 };
+
 const TILE_COLORS = {
-  2: ['#eee4da','#776e65'], 4: ['#ede0c8','#776e65'], 8: ['#f2b179','#f9f6f2'],
-  16: ['#f59563','#f9f6f2'], 32: ['#f67c5f','#f9f6f2'], 64: ['#f65e3b','#f9f6f2'],
-  128: ['#edcf72','#f9f6f2'], 256: ['#edcc61','#f9f6f2'], 512: ['#edc850','#f9f6f2'],
-  1024: ['#edc53f','#f9f6f2'], 2048: ['#edc22e','#f9f6f2'], 4096: ['#00cc33','#f9f6f2'],
-  8192: ['#00aaff','#f9f6f2'], 16384: ['#ff44ff','#f9f6f2']
+  2:     ['#1e1e26','#9090a0'],
+  4:     ['#252530','#a0a0b8'],
+  8:     ['#2a1f12','#d4a843'],
+  16:    ['#2a1510','#e07040'],
+  32:    ['#2a1010','#e05252'],
+  64:    ['#1a1030','#7c6af0'],
+  128:   ['#101f30','#4a90d0'],
+  256:   ['#0f2820','#3ecf8e'],
+  512:   ['#20100f','#e05252'],
+  1024:  ['#1a0f28','#a78bfa'],
+  2048:  ['#201500','#d4a843'],
+  4096:  ['#001a10','#3ecf8e'],
+  8192:  ['#1a0020','#c084fc'],
+  16384: ['#1a1000','#facc15'],
 };
 
 class Game2048 {
   constructor(opts = {}) {
-    this.board = opts.board || this.emptyBoard();
-    this.score = opts.score || 0;
-    this.bestScore = opts.bestScore || 0;
-    this.undoUsed = opts.undoUsed || false;
+    this.board     = opts.board || this._blank();
+    this.score     = opts.score || 0;
+    this.best      = opts.bestScore || parseInt(localStorage.getItem('2048_best') || '0');
+    this.undoUsed  = opts.undoUsed || false;
     this.prevBoard = null;
     this.prevScore = 0;
-    this.moves = 0;
-    this.merges = 0;
-    this.comboCount = 0;
-    this.longestCombo = 0;
-    this.gameOver = false;
-    this.won = false;
-    this.winShown = false;
-    this.muted = JSON.parse(localStorage.getItem('2048_muted') || 'false');
-    this.volume = parseFloat(localStorage.getItem('2048_volume') || '0.6');
-    this.theme = opts.theme || localStorage.getItem('2048_theme') || 'dark';
+    this.moves     = 0;
+    this.merges    = 0;
+    this.combo     = 0;
+    this.bestCombo = 0;
+    this.gameOver  = false;
+    this.won       = false;
+    this.winShown  = false;
+    this.theme     = opts.theme || localStorage.getItem('2048_theme') || 'dark';
+    this.muted     = JSON.parse(localStorage.getItem('2048_muted') || 'false');
+    this.volume    = parseFloat(localStorage.getItem('2048_volume') || '0.6');
+    this.token     = opts.token || '';
     this.startTime = Date.now();
+    this.playTime  = 0;
     this.particles = [];
-    this.animId = null;
-    this.playTime = 0;
-    this.sessionToken = opts.sessionToken || '';
-    this.scoreMultiplier = parseInt(localStorage.getItem('2048_multiplier') || '1');
-    this.scoreMultiplierExpiry = parseInt(localStorage.getItem('2048_multiplier_expiry') || '0');
 
-    this.initDOM();
-    this.initParticles();
-    this.initInput();
+    this._initDOM();
+    this._initCanvas();
+    this._initInput();
     this.applyTheme(this.theme);
-    if (this.isEmpty()) { this.addRandom(); this.addRandom(); }
+
+    if (this._isEmpty()) { this._spawn(); this._spawn(); }
     this.render();
-    this.updateUI();
-    this.startAutoSave();
-    this.startTimer();
+    this._updateUI();
+    this._startTimer();
+    this._startAutoSave();
   }
 
-  emptyBoard() {
-    return Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(0));
+  /* ---- Setup ---- */
+  _blank() { return Array(GRID).fill(null).map(() => Array(GRID).fill(0)); }
+  _isEmpty() { return this.board.every(r => r.every(c => c === 0)); }
+
+  _initDOM() {
+    this.gridEl   = document.getElementById('grid-bg');
+    this.tileEl   = document.getElementById('tile-layer');
+    this.scoreEl  = document.getElementById('score-disp');
+    this.bestEl   = document.getElementById('best-disp');
+    this.reactEl  = document.getElementById('reaction');
+    this.comboEl  = document.getElementById('combo-disp');
+    this.progEl   = document.getElementById('progress-fill');
+    this.maxTileEl= document.getElementById('max-tile-disp');
+    this.movesEl  = document.getElementById('moves-disp');
+    this.timerEl  = document.getElementById('timer-disp');
+    this.undoBtn  = document.getElementById('undo-btn');
+    this.coinEl   = document.getElementById('coin-disp');
+    this.toastEl  = document.getElementById('game-toast');
+    this.pCanvas  = document.getElementById('particle-canvas');
+    this.pCtx     = this.pCanvas ? this.pCanvas.getContext('2d') : null;
+    this._resizePCanvas();
+    window.addEventListener('resize', () => { this._resizePCanvas(); this.render(); });
   }
 
-  isEmpty() {
-    return this.board.every(r => r.every(c => c === 0));
+  _resizePCanvas() {
+    if (!this.pCanvas) return;
+    this.pCanvas.width  = window.innerWidth;
+    this.pCanvas.height = window.innerHeight;
   }
 
-  /* ---- DOM Setup ---- */
-  initDOM() {
-    this.gridEl = document.getElementById('grid-bg');
-    this.tileLayer = document.getElementById('tile-layer');
-    this.scoreEl = document.getElementById('score-disp');
-    this.bestEl = document.getElementById('best-disp');
-    this.reactionEl = document.getElementById('reaction');
-    this.comboEl = document.getElementById('combo-disp');
-    this.progressEl = document.getElementById('progress-fill');
-    this.undoBtn = document.getElementById('undo-btn');
-    this.muteBtn = document.getElementById('mute-btn');
-    this.timerEl = document.getElementById('timer-disp');
-    this.movesEl = document.getElementById('moves-disp');
-    this.pCanvas = document.getElementById('particle-canvas');
-    this.pCtx = this.pCanvas ? this.pCanvas.getContext('2d') : null;
-    this._resizeCanvas();
-    window.addEventListener('resize', () => { this._resizeCanvas(); this.render(); });
-  }
-
-  _resizeCanvas() {
-    if (this.pCanvas) {
-      this.pCanvas.width = window.innerWidth;
-      this.pCanvas.height = window.innerHeight;
-    }
-  }
-
-  /* ---- Particle System ---- */
-  initParticles() {
+  /* ---- Particles ---- */
+  _initCanvas() {
     if (!this.pCtx) return;
-    const animate = () => {
+    const loop = () => {
       this.pCtx.clearRect(0, 0, this.pCanvas.width, this.pCanvas.height);
       this.particles = this.particles.filter(p => {
-        p.x += p.vx; p.y += p.vy; p.vy += 0.18; p.life -= p.decay;
+        p.x += p.vx; p.y += p.vy; p.vy += .16; p.life -= p.decay;
         if (p.life <= 0) return false;
         this.pCtx.globalAlpha = p.life;
-        this.pCtx.fillStyle = p.color;
+        this.pCtx.fillStyle   = p.col;
         this.pCtx.beginPath();
-        this.pCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        this.pCtx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
         this.pCtx.fill();
         return true;
       });
       this.pCtx.globalAlpha = 1;
-      this.animId = requestAnimationFrame(animate);
+      requestAnimationFrame(loop);
     };
-    this.animId = requestAnimationFrame(animate);
+    requestAnimationFrame(loop);
   }
 
-  spawnParticles(x, y, count, colors) {
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 2.5 + Math.random() * 7;
+  _burst(x, y, n, cols) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 6;
       this.particles.push({
-        x, y,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 3,
-        life: 1,
-        decay: 0.018 + Math.random() * 0.022,
-        size: 3 + Math.random() * 7,
-        color: colors[Math.floor(Math.random() * colors.length)]
+        x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s - 2.5,
+        life: 1, decay: .018 + Math.random()*.02,
+        r: 3 + Math.random()*5,
+        col: cols[Math.floor(Math.random()*cols.length)]
       });
     }
   }
 
-  getTileCenter(row, col) {
-    if (!this.gridEl) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  _tileCenter(r, c) {
     const cells = this.gridEl.querySelectorAll('.cell-bg');
-    const cell = cells[row * GRID_SIZE + col];
-    if (!cell) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-    const r = cell.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    const cell  = cells[r * GRID + c];
+    const ga    = document.getElementById('game-area');
+    if (!cell || !ga) return { x: window.innerWidth/2, y: window.innerHeight/2 };
+    const cr = cell.getBoundingClientRect();
+    return { x: cr.left + cr.width/2, y: cr.top + cr.height/2 };
   }
 
-  triggerEffect(val, row, col) {
-    const pos = this.getTileCenter(row, col);
+  _fireEffect(val, r, c) {
     if (val < 64) return;
-    const effectMap = {
-      64:   { count: 20, colors: ['#f5a623','#e94560','#fff'] },
-      128:  { count: 30, colors: ['#f5a623','#fff','#ffcc00'] },
-      256:  { count: 45, colors: ['#ff6600','#ff4400','#ffaa00','#fff'] },
-      512:  { count: 60, colors: ['#4444ff','#8888ff','#ccccff','#fff'] },
-      1024: { count: 80, colors: ['#f5a623','#fff','#ffdd44','#ff8800'] },
-      2048: { count: 120, colors: ['#ffd700','#fff','#ffec8b','#f5a623','#ff0'] },
-      4096: { count: 150, colors: ['#f0f','#0ff','#ff0','#f5a623','#fff','#0f0'] },
-      8192: { count: 180, colors: ['#fff','#00ffff','#ff00ff','#ffff00','#f5a623'] },
-      16384:{ count: 220, colors: ['#f0f','#0ff','#ff0','#0f0','#f00','#fff','#f5a623'] }
+    const pos = this._tileCenter(r, c);
+    const efx = {
+      64:   [20, ['#d4a843','#d4a843aa','#fff8']],
+      128:  [30, ['#7c6af0','#a78bfa','#fff8']],
+      256:  [45, ['#3ecf8e','#3ecf8e88','#fff6']],
+      512:  [60, ['#e05252','#e05252aa','#ffa07a']],
+      1024: [80, ['#d4a843','#facc15','#fff','#d4a84388']],
+      2048: [120,['#d4a843','#fff','#facc15','#ffd700']],
+      4096: [160,['#a78bfa','#7c6af0','#c084fc','#fff','#d4a843']],
+      8192: [200,['#3ecf8e','#7c6af0','#d4a843','#e05252','#fff']],
     };
-    const key = Object.keys(effectMap).reverse().find(k => val >= parseInt(k));
-    const eff = effectMap[key] || effectMap['64'];
-    this.spawnParticles(pos.x, pos.y, eff.count, eff.colors);
-    if (val >= 1024) this.shakeScreen();
-    if (val >= 2048) setTimeout(() => this.triggerConfetti(), 200);
+    const key = Object.keys(efx).reverse().find(k => val >= +k);
+    if (!key) return;
+    const [n, cols] = efx[key];
+    this._burst(pos.x, pos.y, n, cols);
+    if (val >= 1024) this._shake();
+    if (val >= 2048) this._confetti();
   }
 
-  triggerConfetti() {
-    const colors = ['#f5a623','#e94560','#2ecc71','#3498db','#9b59b6','#fff'];
-    for (let i = 0; i < 8; i++) {
-      setTimeout(() => {
-        this.spawnParticles(
-          Math.random() * window.innerWidth,
-          window.innerHeight * 0.3,
-          30,
-          colors
-        );
-      }, i * 100);
-    }
+  _shake() {
+    const b = document.body;
+    ['-6px','6px','-4px','2px',''].forEach((x, i) =>
+      setTimeout(() => b.style.transform = x ? `translateX(${x})` : '', i*55)
+    );
+    if (navigator.vibrate) navigator.vibrate([40,20,40]);
   }
 
-  shakeScreen() {
-    const body = document.body;
-    body.style.transform = 'translateX(-8px)';
-    setTimeout(() => body.style.transform = 'translateX(8px)', 60);
-    setTimeout(() => body.style.transform = 'translateX(-5px)', 120);
-    setTimeout(() => body.style.transform = 'translateX(3px)', 180);
-    setTimeout(() => body.style.transform = '', 240);
-    if (navigator.vibrate) navigator.vibrate([40, 20, 40]);
+  _confetti() {
+    const cols = ['#d4a843','#7c6af0','#3ecf8e','#e05252','#fff','#a78bfa'];
+    for (let i = 0; i < 8; i++)
+      setTimeout(() =>
+        this._burst(Math.random()*window.innerWidth, window.innerHeight*.25, 25, cols), i*80
+      );
   }
 
   /* ---- Sound ---- */
-  playSound(type) {
+  _sound(type) {
     if (this.muted) return;
     try {
       const ac = new (window.AudioContext || window.webkitAudioContext)();
-      const g = ac.createGain();
+      const g  = ac.createGain();
       g.connect(ac.destination);
-      g.gain.setValueAtTime(this.volume, ac.currentTime);
+      g.gain.setValueAtTime(this.volume * .6, ac.currentTime);
       const o = ac.createOscillator();
       o.connect(g);
-      const sounds = {
-        move:   () => { o.frequency.value = 180; o.type = 'sine'; g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + .08); },
-        merge:  () => { o.frequency.value = 440; o.type = 'sine'; g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + .18); },
-        big:    () => { o.type = 'sawtooth'; o.frequency.setValueAtTime(220, ac.currentTime); o.frequency.exponentialRampToValueAtTime(440, ac.currentTime + .2); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + .35); },
-        legend: () => { o.type = 'sine'; o.frequency.setValueAtTime(440, ac.currentTime); o.frequency.exponentialRampToValueAtTime(1760, ac.currentTime + .5); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + .7); },
-        gameover: () => { o.type = 'sawtooth'; o.frequency.setValueAtTime(440, ac.currentTime); o.frequency.exponentialRampToValueAtTime(110, ac.currentTime + .5); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + .6); },
-        win:    () => {
-          [440,554,659,880].forEach((f, i) => {
-            const o2 = ac.createOscillator(); const g2 = ac.createGain();
-            o2.connect(g2); g2.connect(ac.destination);
-            o2.frequency.value = f; g2.gain.setValueAtTime(0.2, ac.currentTime + i*.1);
-            g2.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + i*.1 + .3);
-            o2.start(ac.currentTime + i*.1); o2.stop(ac.currentTime + i*.1 + .3);
-          });
-          return;
-        }
-      };
-      if (sounds[type]) { sounds[type](); o.start(); o.stop(ac.currentTime + .8); }
+      ({
+        move:    () => { o.frequency.value=160; g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.07); },
+        merge:   () => { o.frequency.value=440; g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.18); },
+        big:     () => { o.type='sawtooth'; o.frequency.setValueAtTime(220,ac.currentTime); o.frequency.exponentialRampToValueAtTime(440,ac.currentTime+.2); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.32); },
+        legend:  () => { o.frequency.setValueAtTime(440,ac.currentTime); o.frequency.exponentialRampToValueAtTime(1760,ac.currentTime+.5); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.65); },
+        over:    () => { o.type='sawtooth'; o.frequency.setValueAtTime(440,ac.currentTime); o.frequency.exponentialRampToValueAtTime(110,ac.currentTime+.5); g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.55); },
+      })[type]?.();
+      o.start(); o.stop(ac.currentTime + .8);
     } catch(e) {}
   }
 
   /* ---- Input ---- */
-  initInput() {
+  _initInput() {
     document.addEventListener('keydown', e => {
-      const dirMap = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down',
-                       a:'left', d:'right', w:'up', s:'down' };
-      const dir = dirMap[e.key];
-      if (dir) { e.preventDefault(); this.move(dir); }
+      const m = {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',
+                 a:'left',d:'right',w:'up',s:'down'};
+      if (m[e.key]) { e.preventDefault(); this.move(m[e.key]); }
     });
 
-    let tx = 0, ty = 0;
+    let tx=0, ty=0;
     const area = document.getElementById('game-area');
     if (area) {
-      area.addEventListener('touchstart', e => {
-        tx = e.touches[0].clientX; ty = e.touches[0].clientY;
-      }, { passive: true });
-      area.addEventListener('touchend', e => {
-        const dx = e.changedTouches[0].clientX - tx;
-        const dy = e.changedTouches[0].clientY - ty;
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        if (Math.abs(dx) > Math.abs(dy)) this.move(dx > 0 ? 'right' : 'left');
-        else this.move(dy > 0 ? 'down' : 'up');
-      }, { passive: true });
+      area.addEventListener('touchstart', e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;},{passive:true});
+      area.addEventListener('touchend', e=>{
+        const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+        if(Math.abs(dx)<10&&Math.abs(dy)<10) return;
+        this.move(Math.abs(dx)>Math.abs(dy) ? (dx>0?'right':'left') : (dy>0?'down':'up'));
+      },{passive:true});
     }
   }
 
   /* ---- Core Logic ---- */
-  slideRow(row) {
-    let arr = row.filter(x => x);
-    let gained = 0, combos = 0, highMerge = 0;
-    for (let i = 0; i < arr.length - 1; i++) {
-      if (arr[i] === arr[i + 1]) {
-        arr[i] *= 2;
-        gained += arr[i];
-        if (arr[i] > highMerge) highMerge = arr[i];
-        arr.splice(i + 1, 1);
-        combos++;
-        this.merges++;
+  _slideRow(row) {
+    const arr  = row.filter(x=>x);
+    let gained = 0, merges = 0, top = 0;
+    for (let i=0; i<arr.length-1; i++) {
+      if (arr[i]===arr[i+1]) {
+        arr[i]*=2; gained+=arr[i];
+        if(arr[i]>top) top=arr[i];
+        arr.splice(i+1,1); merges++; this.merges++;
       }
     }
-    while (arr.length < GRID_SIZE) arr.push(0);
-    return { arr, gained, combos, highMerge };
+    while(arr.length<GRID) arr.push(0);
+    return {arr, gained, merges, top};
   }
 
   move(dir) {
     if (this.gameOver) return;
-    let moved = false, totalGained = 0, totalCombos = 0, highMerge = 0;
-    const newBoard = this.board.map(r => [...r]);
+    let moved=false, totalGained=0, totalMerges=0, topTile=0;
+    const nb = this.board.map(r=>[...r]);
 
-    const process = (row) => {
-      const { arr, gained, combos, highMerge: hm } = this.slideRow(row);
-      totalGained += gained; totalCombos += combos;
-      if (hm > highMerge) highMerge = hm;
+    const process = row => {
+      const {arr,gained,merges,top} = this._slideRow(row);
+      totalGained+=gained; totalMerges+=merges; if(top>topTile) topTile=top;
       return arr;
     };
 
-    for (let r = 0; r < GRID_SIZE; r++) {
-      if (dir === 'left') {
-        const res = process(newBoard[r]);
-        if (JSON.stringify(res) !== JSON.stringify(newBoard[r])) moved = true;
-        newBoard[r] = res;
-      } else if (dir === 'right') {
-        const res = process([...newBoard[r]].reverse()).reverse();
-        if (JSON.stringify(res) !== JSON.stringify(newBoard[r])) moved = true;
-        newBoard[r] = res;
-      } else if (dir === 'up') {
-        const col = newBoard.map(rr => rr[r]);
-        const res = process(col);
-        for (let i = 0; i < GRID_SIZE; i++) { if (newBoard[i][r] !== res[i]) moved = true; newBoard[i][r] = res[i]; }
+    for (let r=0; r<GRID; r++) {
+      if (dir==='left') {
+        const res=process(nb[r]);
+        if(res.join()!==nb[r].join()) moved=true; nb[r]=res;
+      } else if (dir==='right') {
+        const res=process([...nb[r]].reverse()).reverse();
+        if(res.join()!==nb[r].join()) moved=true; nb[r]=res;
+      } else if (dir==='up') {
+        const col=nb.map(rr=>rr[r]), res=process(col);
+        for(let i=0;i<GRID;i++){if(nb[i][r]!==res[i])moved=true; nb[i][r]=res[i];}
       } else {
-        const col = newBoard.map(rr => rr[r]).reverse();
-        const res = process(col).reverse();
-        for (let i = 0; i < GRID_SIZE; i++) { if (newBoard[i][r] !== res[i]) moved = true; newBoard[i][r] = res[i]; }
+        const col=nb.map(rr=>rr[r]).reverse(), res=process(col).reverse();
+        for(let i=0;i<GRID;i++){if(nb[i][r]!==res[i])moved=true; nb[i][r]=res[i];}
       }
     }
 
-    if (!moved) { if (navigator.vibrate) navigator.vibrate(30); return; }
+    if (!moved) { if(navigator.vibrate) navigator.vibrate(20); return; }
 
-    this.prevBoard = this.board.map(r => [...r]);
+    this.prevBoard = this.board.map(r=>[...r]);
     this.prevScore = this.score;
-    this.board = newBoard;
+    this.board     = nb;
     this.moves++;
 
-    // Score with combo + multiplier
-    const comboMult = totalCombos >= 8 ? 5 : totalCombos >= 5 ? 3 : totalCombos >= 3 ? 2 : 1;
-    const activeMult = (Date.now() < this.scoreMultiplierExpiry) ? this.scoreMultiplier : 1;
-    this.score += totalGained * comboMult * activeMult;
-
-    if (this.score > this.bestScore) {
-      this.bestScore = this.score;
-      localStorage.setItem('2048_best', this.bestScore);
+    const comboMult = totalMerges>=8?5 : totalMerges>=5?3 : totalMerges>=3?2 : 1;
+    this.score += totalGained * comboMult;
+    if (this.score > this.best) {
+      this.best = this.score;
+      localStorage.setItem('2048_best', this.best);
     }
 
-    if (totalCombos > 0) {
-      this.comboCount += totalCombos;
-      if (this.comboCount > this.longestCombo) this.longestCombo = this.comboCount;
-      this.showReaction(highMerge);
-      this.showCombo(this.comboCount, comboMult);
-      this.playSound(highMerge >= 2048 ? 'legend' : highMerge >= 64 ? 'big' : 'merge');
-      // Find merge position for particles
-      const flatIdx = newBoard.flat().indexOf(highMerge);
-      if (flatIdx >= 0) this.triggerEffect(highMerge, Math.floor(flatIdx/GRID_SIZE), flatIdx%GRID_SIZE);
-      if (!this.won && highMerge >= 2048) { this.won = true; this.showWin(); }
+    if (totalMerges > 0) {
+      this.combo += totalMerges;
+      if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+      this._showReaction(topTile);
+      this._showCombo(this.combo, comboMult);
+      this._sound(topTile >= 2048 ? 'legend' : topTile >= 64 ? 'big' : 'merge');
+      const flat = nb.flat().indexOf(topTile);
+      if (flat >= 0) this._fireEffect(topTile, Math.floor(flat/GRID), flat%GRID);
+      if (!this.won && topTile >= 2048) { this.won = true; this._showWin(); }
     } else {
-      this.comboCount = 0;
-      this.playSound('move');
+      this.combo = 0;
+      this._sound('move');
     }
 
-    const newCell = this.addRandom();
+    const newCell = this._spawn();
     this.render(newCell);
-    this.updateUI();
+    this._updateUI();
 
-    if (!this.canMove()) {
+    if (!this._canMove()) {
       this.gameOver = true;
-      this.playSound('gameover');
-      setTimeout(() => this.showGameOver(), 400);
+      this._sound('over');
+      setTimeout(() => this._showGameOver(), 350);
     }
   }
 
-  addRandom() {
-    const empty = [];
-    for (let r = 0; r < GRID_SIZE; r++)
-      for (let c = 0; c < GRID_SIZE; c++)
-        if (!this.board[r][c]) empty.push([r, c]);
-    if (!empty.length) return null;
-    const [r, c] = empty[Math.floor(Math.random() * empty.length)];
-    this.board[r][c] = Math.random() < 0.9 ? 2 : 4;
-    return [r, c];
+  _spawn() {
+    const empty=[];
+    for(let r=0;r<GRID;r++) for(let c=0;c<GRID;c++) if(!this.board[r][c]) empty.push([r,c]);
+    if(!empty.length) return null;
+    const [r,c]=empty[Math.floor(Math.random()*empty.length)];
+    this.board[r][c]=Math.random()<.9?2:4;
+    return [r,c];
   }
 
-  canMove() {
-    for (let r = 0; r < GRID_SIZE; r++)
-      for (let c = 0; c < GRID_SIZE; c++) {
-        if (!this.board[r][c]) return true;
-        if (c < GRID_SIZE - 1 && this.board[r][c] === this.board[r][c+1]) return true;
-        if (r < GRID_SIZE - 1 && this.board[r][c] === this.board[r+1][c]) return true;
-      }
+  _canMove() {
+    for(let r=0;r<GRID;r++) for(let c=0;c<GRID;c++){
+      if(!this.board[r][c]) return true;
+      if(c<GRID-1&&this.board[r][c]===this.board[r][c+1]) return true;
+      if(r<GRID-1&&this.board[r][c]===this.board[r+1][c]) return true;
+    }
     return false;
   }
 
-  maxTile() {
-    return Math.max(...this.board.flat());
-  }
+  maxTile() { return Math.max(...this.board.flat()); }
 
   /* ---- Render ---- */
   render(newCell) {
-    if (!this.tileLayer || !this.gridEl) return;
-    this.tileLayer.innerHTML = '';
-    const gameArea = document.getElementById('game-area');
+    if (!this.tileEl || !this.gridEl) return;
+    this.tileEl.innerHTML = '';
+    const ga    = document.getElementById('game-area');
     const cells = this.gridEl.querySelectorAll('.cell-bg');
-    const gaRect = gameArea ? gameArea.getBoundingClientRect() : { left: 0, top: 0 };
+    const gaR   = ga ? ga.getBoundingClientRect() : {left:0,top:0};
 
-    for (let r = 0; r < GRID_SIZE; r++) {
-      for (let c = 0; c < GRID_SIZE; c++) {
-        const v = this.board[r][c];
-        if (!v) continue;
-        const cell = cells[r * GRID_SIZE + c];
-        if (!cell) continue;
-        const cr = cell.getBoundingClientRect();
-        const left = cr.left - gaRect.left;
-        const top = cr.top - gaRect.top;
-        const w = cr.width, h = cr.height;
-        const colors = TILE_COLORS[v] || ['#3d3d8a', '#f9f6f2'];
-        const fontSize = v >= 16384 ? w*.16 : v >= 1024 ? w*.20 : v >= 100 ? w*.24 : w*.30;
-        const tile = document.createElement('div');
-        tile.className = 'tile' + (newCell && newCell[0]===r && newCell[1]===c ? ' tile-new' : '');
-        tile.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px;background:${colors[0]};color:${colors[1]};font-size:${fontSize}px;`;
-        tile.textContent = v >= 1000 ? (v >= 10000 ? v.toString() : v.toString()) : v;
-        // Glow on rare tiles
-        if (v >= 2048) tile.style.boxShadow = `0 0 20px ${colors[0]}88, 0 0 40px ${colors[0]}44`;
-        this.tileLayer.appendChild(tile);
-      }
+    for (let r=0; r<GRID; r++) for (let c=0; c<GRID; c++) {
+      const v = this.board[r][c]; if(!v) continue;
+      const cell = cells[r*GRID+c]; if(!cell) continue;
+      const cr = cell.getBoundingClientRect();
+      const left=cr.left-gaR.left, top=cr.top-gaR.top, w=cr.width, h=cr.height;
+      const [bg,fg] = TILE_COLORS[v] || ['#1a1a2e','#f0f0f2'];
+      const fs = v>=16384?w*.14 : v>=1024?w*.18 : v>=100?w*.22 : w*.28;
+      const tile = document.createElement('div');
+      tile.className = 'tile' + (newCell&&newCell[0]===r&&newCell[1]===c?' tile-new':'');
+      tile.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px;background:${bg};color:${fg};font-size:${fs}px;`;
+      if (v >= 2048) tile.style.boxShadow = `0 0 16px ${bg}cc`;
+      tile.textContent = v;
+      this.tileEl.appendChild(tile);
     }
   }
 
-  /* ---- UI Updates ---- */
-  updateUI() {
-    if (this.scoreEl) { this.scoreEl.textContent = this.score.toLocaleString(); this.scoreEl.classList.add('score-bump'); setTimeout(() => this.scoreEl.classList.remove('score-bump'), 200); }
-    if (this.bestEl) this.bestEl.textContent = this.bestScore.toLocaleString();
-    if (this.progressEl) {
-      const max = this.maxTile();
-      const pct = Math.min(100, (Math.log2(Math.max(max, 2)) / Math.log2(2048)) * 100);
-      this.progressEl.style.width = pct + '%';
+  /* ---- UI ---- */
+  _updateUI() {
+    if (this.scoreEl) {
+      this.scoreEl.textContent = this.score.toLocaleString();
+      this.scoreEl.classList.remove('bump');
+      void this.scoreEl.offsetWidth;
+      this.scoreEl.classList.add('bump');
     }
-    if (this.movesEl) this.movesEl.textContent = this.moves;
+    if (this.bestEl)   this.bestEl.textContent   = this.best.toLocaleString();
+    if (this.movesEl)  this.movesEl.textContent  = this.moves;
+
+    const max = this.maxTile();
+    if (this.maxTileEl) this.maxTileEl.textContent = max > 0 ? `Tile ${max}` : '—';
+    if (this.progEl) {
+      const pct = Math.min(100, (Math.log2(Math.max(max,2))/11)*100);
+      this.progEl.style.width = pct + '%';
+    }
     if (this.undoBtn) {
-      const canUndo = !this.undoUsed && this.prevBoard;
-      this.undoBtn.disabled = !canUndo;
-      this.undoBtn.style.opacity = canUndo ? '1' : '.4';
+      const can = !this.undoUsed && !!this.prevBoard;
+      this.undoBtn.disabled = !can;
     }
-    if (this.muteBtn) this.muteBtn.textContent = this.muted ? '🔇' : '🔊';
   }
 
-  showReaction(val) {
-    const text = REACTIONS[val] || (val > 16384 ? '🌌 GODLIKE' : null);
-    if (!text || !this.reactionEl) return;
-    this.reactionEl.textContent = text;
-    this.reactionEl.style.animation = 'none';
-    this.reactionEl.offsetHeight;
-    this.reactionEl.style.animation = 'floatUp 1.1s ease forwards';
+  _showReaction(val) {
+    const t = REACTIONS[val]; if (!t || !this.reactEl) return;
+    this.reactEl.textContent = t;
+    this.reactEl.style.animation = 'none';
+    void this.reactEl.offsetWidth;
+    this.reactEl.style.animation = 'floatUp 1.1s ease forwards';
   }
 
-  showCombo(count, mult) {
+  _showCombo(count, mult) {
     if (!this.comboEl || count < 3) return;
-    this.comboEl.textContent = `COMBO ×${mult}! 🔥`;
+    this.comboEl.textContent = `×${mult} combo`;
     this.comboEl.style.animation = 'none';
-    this.comboEl.offsetHeight;
+    void this.comboEl.offsetWidth;
     this.comboEl.style.animation = 'comboAnim .9s ease forwards';
   }
 
   /* ---- Overlays ---- */
-  showWin() {
-    if (this.winShown) return;
-    this.winShown = true;
-    this.playSound('win');
-    this.triggerConfetti();
-    this.showOverlay('🏆 YOU WIN!', 'You reached 2048! Keep going for a higher score!', true);
+  _showWin() {
+    this._confetti();
+    this._openOverlay('🏆','You reached 2048!','Keep going for a higher score.', true);
   }
 
-  showGameOver() {
+  _showGameOver() {
     this.submitScore();
-    this.showOverlay('💀 Game Over', `Final Score: ${this.score.toLocaleString()} | Best Tile: ${this.maxTile()}`, false);
+    this._openOverlay('💀','Game over','No more moves left.', false);
   }
 
-  showOverlay(title, subtitle, canContinue) {
-    const overlay = document.getElementById('msg-overlay');
-    if (!overlay) return;
-    document.getElementById('msg-title').textContent = title;
-    document.getElementById('msg-sub').textContent = subtitle;
-    const contBtn = document.getElementById('continue-btn');
-    if (contBtn) contBtn.style.display = canContinue ? 'block' : 'none';
-    overlay.style.display = 'flex';
+  _openOverlay(emoji, title, sub, canContinue) {
+    const ol = document.getElementById('game-overlay'); if (!ol) return;
+    document.getElementById('gm-emoji').textContent  = emoji;
+    document.getElementById('gm-title').textContent  = title;
+    document.getElementById('gm-sub').textContent    = sub;
+    document.getElementById('gm-score').textContent  = this.score.toLocaleString();
+    document.getElementById('gm-tile').textContent   = this.maxTile();
+    document.getElementById('gm-coins').textContent  = Math.floor(this.score / 100);
+    const cb = document.getElementById('continue-btn');
+    if (cb) cb.style.display = canContinue ? 'flex' : 'none';
+    ol.classList.add('open');
   }
 
   /* ---- Undo ---- */
   undo() {
     if (this.undoUsed || !this.prevBoard) return;
-    this.board = this.prevBoard.map(r => [...r]);
-    this.score = this.prevScore;
+    this.board    = this.prevBoard.map(r=>[...r]);
+    this.score    = this.prevScore;
     this.undoUsed = true;
     this.moves++;
-    this.render();
-    this.updateUI();
-    this.playSound('move');
+    this.render(); this._updateUI(); this._sound('move');
   }
 
   /* ---- New Game ---- */
   newGame() {
     this.submitScore();
-    this.board = this.emptyBoard();
-    this.score = 0; this.moves = 0; this.merges = 0;
-    this.comboCount = 0; this.longestCombo = 0;
-    this.undoUsed = false; this.prevBoard = null; this.gameOver = false;
-    this.won = false; this.winShown = false;
-    this.startTime = Date.now(); this.playTime = 0;
-    this.addRandom(); this.addRandom();
-    this.render(); this.updateUI();
-    const overlay = document.getElementById('msg-overlay');
-    if (overlay) overlay.style.display = 'none';
+    this.board=this._blank(); this.score=0; this.moves=0; this.merges=0;
+    this.combo=0; this.bestCombo=0; this.undoUsed=false; this.prevBoard=null;
+    this.gameOver=false; this.won=false; this.winShown=false;
+    this.startTime=Date.now(); this.playTime=0;
+    this._spawn(); this._spawn();
+    this.render(); this._updateUI();
+    const ol=document.getElementById('game-overlay');
+    if(ol) ol.classList.remove('open');
   }
 
   /* ---- Timer ---- */
-  startTimer() {
+  _startTimer() {
     setInterval(() => {
       if (!this.gameOver) {
-        this.playTime = Math.floor((Date.now() - this.startTime) / 1000);
+        this.playTime = Math.floor((Date.now()-this.startTime)/1000);
         if (this.timerEl) {
-          const m = Math.floor(this.playTime / 60);
-          const s = this.playTime % 60;
-          this.timerEl.textContent = `${m}:${s.toString().padStart(2,'0')}`;
+          const m=Math.floor(this.playTime/60), s=this.playTime%60;
+          this.timerEl.textContent=`${m}:${String(s).padStart(2,'0')}`;
         }
       }
     }, 1000);
   }
 
   /* ---- Auto Save ---- */
-  startAutoSave() {
-    setInterval(() => this.saveGame(), 15000);
-    window.addEventListener('beforeunload', () => this.saveGame());
+  _startAutoSave() {
+    setInterval(() => this._save(), 20000);
+    window.addEventListener('beforeunload', () => this._save());
   }
-
-  saveGame() {
+  _save() {
     if (!window.GAME_CSRF) return;
-    fetch('/game/save/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.GAME_CSRF },
-      body: JSON.stringify({
-        board: this.board, score: this.score,
-        undo_used: this.undoUsed, session_token: this.sessionToken
-      })
-    }).catch(() => {});
-    // Local backup
-    localStorage.setItem('2048_backup', JSON.stringify({ board: this.board, score: this.score }));
+    fetch('/game/save/',{method:'POST',
+      headers:{'Content-Type':'application/json','X-CSRFToken':window.GAME_CSRF},
+      body:JSON.stringify({board:this.board,score:this.score,undo_used:this.undoUsed,session_token:this.token})
+    }).catch(()=>{});
+    localStorage.setItem('2048_backup',JSON.stringify({board:this.board,score:this.score}));
   }
 
+  /* ---- Submit ---- */
   submitScore() {
     if (!window.GAME_CSRF || this.score === 0) return;
-    fetch('/game/submit/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.GAME_CSRF },
-      body: JSON.stringify({
-        score: this.score, board: this.board,
-        moves: this.moves, merges: this.merges,
-        highest_tile: this.maxTile(),
-        longest_combo: this.longestCombo,
-        play_time: this.playTime,
-        session_token: this.sessionToken
+    fetch('/game/submit/',{method:'POST',
+      headers:{'Content-Type':'application/json','X-CSRFToken':window.GAME_CSRF},
+      body:JSON.stringify({
+        score:this.score, board:this.board,
+        moves:this.moves, merges:this.merges,
+        highest_tile:this.maxTile(),
+        longest_combo:this.bestCombo,
+        play_time:this.playTime,
+        session_token:this.token
       })
-    }).then(r => r.json()).then(data => {
-      if (data.coins_earned > 0) {
-        this.showNotification(`🪙 +${data.coins_earned} coins earned!`);
-        const coinEl = document.getElementById('header-coins');
-        if (coinEl) coinEl.textContent = data.total_coins;
+    }).then(r=>r.json()).then(d=>{
+      if (d.coins_earned>0) {
+        this.showToast(`+${d.coins_earned} coins earned`);
+        const n=document.getElementById('nav-coins'); if(n) n.textContent=d.total_coins;
+        const c=document.getElementById('coin-disp'); if(c) c.textContent=d.total_coins;
       }
-      if (data.new_achievements?.length) {
-        data.new_achievements.forEach(a => {
-          setTimeout(() => this.showNotification(`🏅 Achievement: ${a}!`), 500);
-        });
+      if (d.new_achievements?.length) {
+        d.new_achievements.forEach((a,i)=>
+          setTimeout(()=>this.showToast(`Achievement unlocked: ${a}`),600+i*800)
+        );
       }
-    }).catch(() => {});
+    }).catch(()=>{});
   }
 
   /* ---- Theme ---- */
-  applyTheme(theme) {
-    this.theme = theme;
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('2048_theme', theme);
-    fetch('/api/settings/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': window.GAME_CSRF },
-      body: JSON.stringify({ theme })
-    }).catch(() => {});
+  applyTheme(t) {
+    this.theme = t;
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('2048_theme', t);
+    fetch('/api/settings/',{method:'POST',
+      headers:{'Content-Type':'application/json','X-CSRFToken':window.GAME_CSRF},
+      body:JSON.stringify({theme:t})
+    }).catch(()=>{});
   }
 
   /* ---- Mute ---- */
   toggleMute() {
     this.muted = !this.muted;
     localStorage.setItem('2048_muted', this.muted);
-    this.updateUI();
   }
 
-  /* ---- Notifications ---- */
-  showNotification(text, duration = 2500) {
-    const n = document.createElement('div');
-    n.className = 'game-notif';
-    n.textContent = text;
-    document.body.appendChild(n);
-    setTimeout(() => n.classList.add('show'), 10);
-    setTimeout(() => { n.classList.remove('show'); setTimeout(() => n.remove(), 400); }, duration);
+  /* ---- Toast ---- */
+  showToast(msg, dur=2800) {
+    if (!this.toastEl) return;
+    this.toastEl.textContent = msg;
+    this.toastEl.classList.add('show');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => this.toastEl.classList.remove('show'), dur);
   }
 
   /* ---- Share ---- */
   share() {
-    const text = `I scored ${this.score.toLocaleString()} in 2048 PRO! 🎮 My best tile: ${this.maxTile()} 🏆\nPlay & Earn at ${window.SITE_URL}`;
-    if (navigator.share) {
-      navigator.share({ title: '2048 Pro', text, url: window.SITE_URL }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(text).then(() => this.showNotification('📋 Score copied! Share it!'));
-    }
+    const text=`I scored ${this.score.toLocaleString()} in 2048 Pro! Best tile: ${this.maxTile()} — ${window.SITE_URL}`;
+    if (navigator.share) navigator.share({title:'2048 Pro',text,url:window.SITE_URL}).catch(()=>{});
+    else navigator.clipboard?.writeText(text).then(()=>this.showToast('Score copied to clipboard'));
   }
 }
 
-// Global instance
+/* Init */
 let game;
 document.addEventListener('DOMContentLoaded', () => {
-  const initData = window.GAME_INIT_DATA || {};
+  const d = window.GAME_INIT || {};
   game = new Game2048({
-    board: initData.board || null,
-    score: initData.score || 0,
-    bestScore: parseInt(localStorage.getItem('2048_best') || initData.bestScore || '0'),
-    undoUsed: initData.undoUsed || false,
-    theme: initData.theme || 'dark',
-    sessionToken: initData.sessionToken || ''
+    board:     d.board || null,
+    score:     d.score || 0,
+    undoUsed:  d.undoUsed || false,
+    bestScore: d.bestScore || 0,
+    theme:     d.theme || 'dark',
+    token:     d.token || '',
   });
   window.game = game;
+
+  // Unlock achievement pills from server data
+  const unlocked = window.UNLOCKED_ACH || [];
+  unlocked.forEach(name => {
+    document.querySelectorAll('.ach-pill').forEach(el => {
+      if (el.textContent.includes(name)) el.classList.add('unlocked');
+    });
+  });
 });

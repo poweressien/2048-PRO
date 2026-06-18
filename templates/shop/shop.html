@@ -1,82 +1,101 @@
 {% extends 'base.html' %}
-{% block title %}Shop - 2048 Pro{% endblock %}
-
+{% block title %}Shop — 2048 Pro{% endblock %}
 {% block content %}
-<div style="max-width:540px;margin:0 auto;padding:12px 14px 80px">
-
-  <div style="text-align:center;margin-bottom:16px">
-    <div style="font-size:28px;font-weight:900">🛍️ Shop</div>
-    <div style="color:var(--text-muted);font-size:13px">Spend coins to unlock themes and effects</div>
-    <div style="margin-top:8px"><span class="badge-gold">🪙 {{ coins }} coins available</span></div>
+<div class="page">
+  <div class="page-title">Shop</div>
+  <div class="page-sub">
+    Unlock themes and effects with coins
+    <span class="badge badge-gold" style="margin-left:6px">{{ coins }} coins</span>
   </div>
 
-  {% regroup items by get_item_type_display as item_groups %}
-  {% for group in item_groups %}
-  <div class="card-2048">
-    <div style="font-size:16px;font-weight:800;margin-bottom:12px">{{ group.grouper }}</div>
-    <div class="shop-grid">
-      {% for item in group.list %}
-      <div class="shop-item-card {% if item.id in purchased_ids %}owned{% endif %}" onclick="purchaseItem({{ item.id }}, '{{ item.name }}', {{ item.price_coins }}, this)">
-        <div class="shop-icon">{{ item.icon }}</div>
-        <div class="shop-name">{{ item.name }}</div>
-        {% if item.id in purchased_ids %}
-          <div style="color:var(--success);font-size:12px;font-weight:600">✅ Owned</div>
-        {% else %}
-          <div class="shop-price">🪙 {{ item.price_coins }}</div>
-        {% endif %}
-        {% if item.is_premium %}<div style="font-size:10px;color:var(--gold)">⭐ PREMIUM</div>{% endif %}
-      </div>
-      {% endfor %}
+  <!-- Balance quick card -->
+  <a href="{% url 'game:play' %}" class="card card-dark card-link flex items-center gap-3 mb-3" style="text-decoration:none">
+    <div class="card-icon card-icon-accent">🎮</div>
+    <div>
+      <div class="card-title">Earn more coins</div>
+      <div class="card-desc">Every 100 points scored = 1 coin</div>
     </div>
+    <svg class="card-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+  </a>
+
+  {% regroup items by get_item_type_display as groups %}
+  {% for group in groups %}
+  <div style="font-weight:600;font-size:14px;margin-bottom:10px;color:var(--text-2);text-transform:uppercase;letter-spacing:.5px;font-size:11px">{{ group.grouper }}</div>
+  <div class="shop-grid" style="margin-bottom:20px">
+    {% for item in group.list %}
+    <div class="shop-card {% if item.id in purchased_ids %}owned{% endif %}"
+         onclick="{% if item.id not in purchased_ids %}confirmBuy({{ item.id }},'{{ item.name|escapejs }}',{{ item.price_coins }},this){% endif %}">
+      <div class="shop-icon">{{ item.icon }}</div>
+      <div class="shop-name">{{ item.name }}</div>
+      {% if item.id in purchased_ids %}
+        <div style="font-size:12px;color:var(--green);font-weight:600">Owned</div>
+      {% else %}
+        <div class="shop-price">{{ item.price_coins }} coins</div>
+      {% endif %}
+      {% if item.is_premium %}
+      <div style="position:absolute;top:8px;left:10px;font-size:10px;font-weight:600;color:var(--gold)">PRO</div>
+      {% endif %}
+    </div>
+    {% endfor %}
   </div>
   {% empty %}
-  <div style="text-align:center;padding:60px;color:var(--text-muted)">
-    <div style="font-size:48px;margin-bottom:12px">🛍️</div>
-    <div>Shop items coming soon!</div>
-    <div style="font-size:13px;margin-top:6px">Keep playing to earn coins</div>
+  <div style="text-align:center;padding:60px 0;color:var(--text-3)">
+    <div style="font-size:36px;margin-bottom:12px">🛍️</div>
+    <div style="font-weight:600">Shop coming soon</div>
+    <div class="text-sm mt-1">Keep playing to earn coins</div>
   </div>
   {% endfor %}
-
 </div>
 
-<div id="purchase-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:1000;align-items:center;justify-content:center">
-  <div style="background:var(--panel);border:2px solid var(--accent);border-radius:20px;padding:28px;text-align:center;max-width:300px;width:90%">
-    <div style="font-size:32px;margin-bottom:8px" id="po-icon">🎁</div>
-    <div style="font-size:18px;font-weight:800;margin-bottom:6px" id="po-name"></div>
-    <div style="color:var(--text-muted);font-size:14px;margin-bottom:16px">Confirm purchase?</div>
-    <button class="btn-2048 w-100 mb-1" id="po-confirm">🪙 Buy Now</button>
-    <button class="btn-outline w-100" onclick="document.getElementById('purchase-overlay').style.display='none'">Cancel</button>
+<!-- Confirm modal -->
+<div class="overlay" id="buy-overlay">
+  <div class="modal">
+    <div class="modal-title" id="buy-title">Confirm purchase</div>
+    <div class="modal-sub" id="buy-sub"></div>
+    <button class="btn btn-primary btn-w mb-1" id="buy-confirm">Buy now</button>
+    <button class="btn btn-ghost btn-w" onclick="document.getElementById('buy-overlay').classList.remove('open')">Cancel</button>
   </div>
 </div>
 
 <script>
-let pendingPurchase = null;
+let pending = null;
 
-function purchaseItem(id, name, price, el) {
-  if (el.classList.contains('owned')) return;
-  pendingPurchase = { id, name, price, el };
-  document.getElementById('po-name').textContent = name + ' — 🪙 ' + price + ' coins';
-  document.getElementById('purchase-overlay').style.display = 'flex';
-  document.getElementById('po-confirm').onclick = confirmPurchase;
+function confirmBuy(id, name, price, el) {
+  pending = {id, name, price, el};
+  document.getElementById('buy-title').textContent = name;
+  document.getElementById('buy-sub').textContent = price + ' coins will be deducted from your balance.';
+  document.getElementById('buy-confirm').onclick = doPurchase;
+  document.getElementById('buy-overlay').classList.add('open');
 }
 
-function confirmPurchase() {
-  if (!pendingPurchase) return;
-  const { id, name, price, el } = pendingPurchase;
+function doPurchase() {
+  if (!pending) return;
   fetch('{% url "shop:purchase" %}', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
-    body: JSON.stringify({ item_id: id })
-  }).then(r => r.json()).then(d => {
-    document.getElementById('purchase-overlay').style.display = 'none';
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-CSRFToken':'{{ csrf_token }}'},
+    body: JSON.stringify({item_id: pending.id})
+  }).then(r=>r.json()).then(d => {
+    document.getElementById('buy-overlay').classList.remove('open');
     if (d.success) {
-      el.classList.add('owned');
-      el.querySelector('.shop-price') && (el.querySelector('.shop-price').innerHTML = '<span style="color:var(--success)">✅ Owned</span>');
-      alert('✅ ' + name + ' unlocked!');
+      pending.el.classList.add('owned');
+      const priceEl = pending.el.querySelector('.shop-price');
+      if (priceEl) priceEl.innerHTML = '<span style="color:var(--green);font-weight:600">Owned</span>';
+      document.getElementById('nav-coins').textContent = d.new_coins;
+      showToast('✓ ' + pending.name + ' unlocked!', 'success');
     } else {
-      alert('❌ ' + (d.error || 'Purchase failed'));
+      showToast(d.error || 'Purchase failed', 'error');
     }
   });
+}
+
+function showToast(msg, type='info') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast ' + type;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => { t.classList.remove('show'); setTimeout(()=>t.remove(),400); }, 3000);
 }
 </script>
 {% endblock %}

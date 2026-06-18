@@ -1,42 +1,40 @@
-/* 2048 PRO - Base site JS */
+/* 2048 Pro — Base JS */
+'use strict';
 
-// Auto-dismiss alerts
-document.querySelectorAll('.alert-2048').forEach(el => {
-  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 400); }, 4000);
+// Auto-dismiss Django messages
+document.querySelectorAll('.alert-bar').forEach(el => {
+  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .4s'; }, 3800);
+  setTimeout(() => el.remove(), 4200);
 });
 
-// Active nav highlighting
-const path = window.location.pathname;
-document.querySelectorAll('.bnav-item').forEach(el => {
-  if (el.getAttribute('href') && path.startsWith(el.getAttribute('href'))) el.classList.add('active');
-});
-
-// Coin counter animation
-function animateNumber(el, target) {
-  const start = parseInt(el.textContent.replace(/,/g, '')) || 0;
-  const diff = target - start;
-  const dur = 600;
-  const startTime = performance.now();
-  const update = (now) => {
-    const prog = Math.min((now - startTime) / dur, 1);
-    const ease = 1 - Math.pow(1 - prog, 3);
-    el.textContent = Math.floor(start + diff * ease).toLocaleString();
-    if (prog < 1) requestAnimationFrame(update);
-  };
-  requestAnimationFrame(update);
-}
-
-// Daily reward countdown global timer
-function updateDailyCountdowns() {
+// Countdown timers
+function tickCountdowns() {
   document.querySelectorAll('[data-countdown]').forEach(el => {
-    let secs = parseInt(el.dataset.countdown);
-    if (secs <= 0) { el.textContent = 'Claim Now!'; return; }
-    const h = Math.floor(secs / 3600);
-    const m = Math.floor((secs % 3600) / 60);
-    const s = secs % 60;
-    el.textContent = `${h}h ${m}m ${s}s`;
-    el.dataset.countdown = secs - 1;
+    let s = parseInt(el.dataset.countdown) - 1;
+    if (s <= 0) { el.textContent = 'Ready'; el.dataset.countdown = 0; return; }
+    el.dataset.countdown = s;
+    const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+    el.textContent = h > 0
+      ? `${h}h ${m}m`
+      : `${m}m ${String(sec).padStart(2,'0')}s`;
   });
 }
-setInterval(updateDailyCountdowns, 1000);
-updateDailyCountdowns();
+setInterval(tickCountdowns, 1000);
+tickCountdowns();
+
+// Global toast utility
+window.showToast = function(msg, type='info', dur=3000) {
+  const c = document.getElementById('toast-container');
+  if (!c) return;
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => t.classList.add('show'));
+  });
+  setTimeout(() => {
+    t.classList.remove('show');
+    setTimeout(() => t.remove(), 400);
+  }, dur);
+};

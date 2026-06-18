@@ -1,10 +1,7 @@
 {% extends 'base.html' %}
 {% load static game_tags %}
-
-{% block title %}Play - 2048 Pro{% endblock %}
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/game.css' %}">
-{% endblock %}
+{% block title %}Play — 2048 Pro{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/game.css' %}">{% endblock %}
 
 {% block content %}
 <canvas id="particle-canvas"></canvas>
@@ -12,18 +9,17 @@
 <div id="combo-disp"></div>
 
 <div id="game-wrapper">
-  <!-- Score Bar -->
+
+  <!-- Score bar -->
   <div class="score-bar">
     <div class="score-box">
       <div class="score-label">Score</div>
       <div class="score-val" id="score-disp">0</div>
     </div>
-    <a href="{% url 'home' %}" style="text-decoration:none">
-      <div style="text-align:center;line-height:1">
-        <div style="font-size:18px;font-weight:900;background:linear-gradient(135deg,var(--gold),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent">2048</div>
-        <div style="font-size:9px;color:var(--text-muted);letter-spacing:1px">PRO</div>
-      </div>
-    </a>
+    <div style="text-align:center;flex-shrink:0;padding:0 6px">
+      <div style="font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;color:var(--text)">2048</div>
+      <div style="font-size:9px;color:var(--text-3);letter-spacing:1.5px">PRO</div>
+    </div>
     <div class="score-box">
       <div class="score-label">Best</div>
       <div class="score-val" id="best-disp">{{ best_score|default:0 }}</div>
@@ -31,14 +27,14 @@
   </div>
 
   <!-- Controls -->
-  <div class="control-row">
-    <button class="ctrl-btn danger" onclick="game.newGame()">🔄 New</button>
-    <button class="ctrl-btn" id="undo-btn" onclick="game.undo()" disabled>↩ Undo</button>
-    <button class="ctrl-btn" onclick="showThemePicker()">🎨 Theme</button>
-    <button class="ctrl-btn" onclick="showSettings()">⚙️</button>
+  <div class="ctrl-row">
+    <button class="ctrl-btn active-danger" onclick="game.newGame()">New game</button>
+    <button class="ctrl-btn" id="undo-btn" onclick="game.undo()" disabled>Undo</button>
+    <button class="ctrl-btn" onclick="openTheme()">Theme</button>
+    <button class="ctrl-btn" onclick="openSettings()">Settings</button>
   </div>
 
-  <!-- Game Grid -->
+  <!-- Grid -->
   <div id="game-area">
     <div id="grid-bg">
       {% for i in "0123456789012345"|make_list %}
@@ -48,16 +44,19 @@
     <div id="tile-layer"></div>
   </div>
 
-  <!-- Progress -->
-  <div class="progress-wrap">
-    <div class="progress-label">🏆 Progress to 2048</div>
-    <div class="progress-bar">
-      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+  <!-- Progress to 2048 -->
+  <div class="game-progress">
+    <div class="gp-header">
+      <span>Progress to 2048</span>
+      <span id="max-tile-disp">—</span>
+    </div>
+    <div class="gp-track">
+      <div class="gp-fill" id="progress-fill" style="width:0%"></div>
     </div>
   </div>
 
-  <!-- Info Strip -->
-  <div class="info-strip">
+  <!-- Info chips -->
+  <div class="info-row">
     <div class="info-chip">
       <div class="info-chip-val" id="moves-disp">0</div>
       <div class="info-chip-lbl">Moves</div>
@@ -66,161 +65,173 @@
       <div class="info-chip-val" id="timer-disp">0:00</div>
       <div class="info-chip-lbl">Time</div>
     </div>
-    <div class="info-chip">
-      <div class="info-chip-val" id="header-coins">{{ coins|default:0 }}</div>
-      <div class="info-chip-lbl">🪙 Coins</div>
+    <div class="info-chip" style="cursor:pointer" onclick="claimDailyInGame()" title="Claim daily reward">
+      <div class="info-chip-val" id="coin-disp">{{ coins|default:0 }}</div>
+      <div class="info-chip-lbl" id="coin-lbl">Coins{% if request.user.profile.can_claim_daily %} 🎁{% endif %}</div>
     </div>
-    {% if request.user.profile.can_claim_daily %}
-    <div class="info-chip" style="border-color:var(--gold);cursor:pointer" onclick="claimDailyReward()">
-      <div class="info-chip-val">🎁</div>
-      <div class="info-chip-lbl" style="color:var(--gold)">Daily!</div>
-    </div>
-    {% endif %}
   </div>
 
-  <!-- Achievements Strip -->
-  <div class="ach-strip" id="ach-strip">
-    {% for ach_def in achievements_def %}
-    <div class="ach-pill {% if ach_def.name in achievements %}unlocked{% endif %}" id="ach-{{ ach_def.id }}">
-      {{ ach_def.icon }} {{ ach_def.name }}
+  <!-- Achievements -->
+  <div class="ach-row" id="ach-row">
+    {% for a in achievements_def %}
+    <div class="ach-pill {% if a.name in achievements %}unlocked{% endif %}" id="ach-{{ a.id }}">
+      {{ a.icon }} {{ a.name }}
     </div>
     {% endfor %}
   </div>
 
-  <!-- Bottom Links -->
-  <div class="game-bottom-bar">
-    <a href="{% url 'leaderboard:leaderboard' %}" class="gbb-btn">
-      <div class="gbb-icon">🏆</div><div>Leaderboard</div>
+  <!-- Quick actions -->
+  <div class="game-actions">
+    <a href="{% url 'leaderboard:leaderboard' %}" class="ga-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8 18V10m4 8V4m4 14v-6"/></svg>
+      Rankings
     </a>
-    <div class="gbb-btn" onclick="game.share()">
-      <div class="gbb-icon">📤</div><div>Share</div>
+    <div class="ga-btn" onclick="game.share()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>
+      Share
+    </a>
+    <a href="{% url 'rewards:rewards' %}" class="ga-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg>
+      Rewards
+    </a>
+    <a href="{% url 'shop:shop' %}" class="ga-btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 2 3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/></svg>
+      Shop
+    </a>
+  </div>
+
+</div><!-- end game-wrapper -->
+
+<!-- Mute button -->
+<button id="mute-btn" onclick="game.toggleMute()" title="Toggle sound">
+  <svg id="mute-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"/></svg>
+</button>
+
+<!-- Game over / win modal -->
+<div id="game-overlay">
+  <div id="game-modal">
+    <div class="gm-emoji" id="gm-emoji"></div>
+    <div class="gm-title" id="gm-title"></div>
+    <div class="gm-sub"   id="gm-sub"></div>
+    <div class="gm-stats">
+      <div class="gm-stat"><div class="gm-stat-v" id="gm-score"></div><div class="gm-stat-l">Score</div></div>
+      <div class="gm-stat"><div class="gm-stat-v" id="gm-tile"></div><div class="gm-stat-l">Best Tile</div></div>
+      <div class="gm-stat"><div class="gm-stat-v" id="gm-coins"></div><div class="gm-stat-l">Coins</div></div>
     </div>
-    <a href="{% url 'rewards:rewards' %}" class="gbb-btn">
-      <div class="gbb-icon">🎡</div><div>Rewards</div>
-    </a>
-    <a href="{% url 'shop:shop' %}" class="gbb-btn">
-      <div class="gbb-icon">🛍️</div><div>Shop</div>
-    </a>
+    <button id="continue-btn" class="btn btn-secondary btn-w" style="margin-bottom:8px" onclick="closeOverlay()">Keep going</button>
+    <button class="btn btn-primary btn-w" style="margin-bottom:8px" onclick="game.newGame()">New game</button>
+    <button class="btn btn-ghost btn-w" onclick="game.share()">Share score</button>
   </div>
 </div>
 
-<!-- Mute -->
-<button id="mute-btn" onclick="game.toggleMute()">🔊</button>
-
-<!-- Game Over / Win Overlay -->
-<div id="msg-overlay">
-  <div id="msg-box">
-    <div id="msg-title"></div>
-    <div id="msg-sub"></div>
-    <button id="continue-btn" class="btn-2048 w-100 mb-1" onclick="document.getElementById('msg-overlay').style.display='none'">▶ Keep Going</button>
-    <button class="btn-2048 w-100 mb-1" style="background:linear-gradient(135deg,#2ecc71,#27ae60)" onclick="game.newGame()">🔄 New Game</button>
-    <button class="btn-outline w-100" onclick="game.share()">📤 Share Score</button>
-  </div>
-</div>
-
-<!-- Theme Picker Overlay -->
-<div id="theme-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:1000;align-items:center;justify-content:center">
-  <div id="msg-box" style="max-width:340px;width:92%">
-    <div style="font-size:22px;font-weight:800;margin-bottom:16px">🎨 Choose Theme</div>
+<!-- Theme picker overlay -->
+<div class="overlay" id="theme-overlay">
+  <div class="modal">
+    <div class="modal-title">Choose theme</div>
+    <div class="modal-sub">Changes apply instantly</div>
     <div class="theme-grid">
-      {% for t, label in themes %}
-      <div class="theme-btn" style="background:{{ t|theme_bg }}" onclick="selectTheme('{{ t }}')" id="theme-{{ t }}">{{ label }}</div>
+      {% for key, label in themes %}
+      <div class="theme-card" id="tc-{{ key }}"
+           style="background:var(--surface-2)"
+           onclick="pickTheme('{{ key }}')">{{ label }}</div>
       {% endfor %}
     </div>
-    <button class="btn-outline w-100 mt-2" onclick="document.getElementById('theme-overlay').style.display='none'">Close</button>
+    <button class="btn btn-ghost btn-w" onclick="document.getElementById('theme-overlay').classList.remove('open')">Done</button>
   </div>
 </div>
 
-<!-- Settings Overlay -->
-<div id="settings-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:1000;align-items:center;justify-content:center">
-  <div id="msg-box" style="max-width:340px;width:92%">
-    <div style="font-size:22px;font-weight:800;margin-bottom:16px">⚙️ Settings</div>
-    <div style="margin-bottom:12px">
-      <label style="font-size:13px;color:var(--text-muted);font-weight:600">🔊 Volume</label>
-      <input type="range" id="vol-slider" min="0" max="1" step="0.1" value="{{ sound_volume }}" oninput="game.volume=this.value;localStorage.setItem('2048_volume',this.value)">
+<!-- Settings overlay -->
+<div class="overlay" id="settings-overlay">
+  <div class="modal">
+    <div class="modal-title">Settings</div>
+    <div style="margin-bottom:16px">
+      <label class="form-label">Volume</label>
+      <input type="range" id="vol-slider" min="0" max="1" step="0.05"
+             value="{{ sound_volume|default:'0.6' }}"
+             style="width:100%;accent-color:var(--accent)"
+             oninput="game.volume=parseFloat(this.value);localStorage.setItem('2048_volume',this.value)">
     </div>
-    <a href="{% url 'accounts:profile' %}" class="btn-outline w-100" style="display:block;margin-bottom:8px">👤 Profile</a>
-    <a href="{% url 'accounts:withdraw' %}" class="btn-outline w-100" style="display:block;margin-bottom:8px">💸 Withdraw</a>
-    <a href="{% url 'accounts:logout' %}" class="btn-2048 w-100" style="background:#333;margin-bottom:8px;display:block">🚪 Logout</a>
-    <button class="btn-outline w-100" onclick="document.getElementById('settings-overlay').style.display='none'">Close</button>
+    <a href="{% url 'accounts:profile' %}" class="btn btn-secondary btn-w" style="margin-bottom:8px">Profile</a>
+    <a href="{% url 'accounts:withdraw' %}" class="btn btn-secondary btn-w" style="margin-bottom:8px">Withdraw earnings</a>
+    <a href="{% url 'accounts:logout' %}" class="btn btn-ghost btn-w" style="margin-bottom:8px">Sign out</a>
+    <button class="btn btn-ghost btn-w" onclick="document.getElementById('settings-overlay').classList.remove('open')">Close</button>
   </div>
 </div>
+
+<!-- In-game toast -->
+<div class="game-toast" id="game-toast"></div>
 
 <script>
-  window.GAME_CSRF = '{{ csrf_token }}';
-  window.SITE_URL = '{{ SITE_URL }}';
-  window.GAME_INIT_DATA = {
-    board: {{ session_data|safe }}.board || null,
-    score: {{ session_data|safe }}.score || 0,
-    undoUsed: {{ session_data|safe }}.undo_used || false,
-    bestScore: {{ best_score|default:0 }},
-    theme: '{{ theme }}',
-    sessionToken: '{{ session_token }}',
-  };
+window.GAME_CSRF   = '{{ csrf_token }}';
+window.SITE_URL    = '{{ SITE_URL }}';
+window.GAME_INIT   = {
+  board:     {{ session_data|safe }}.board || null,
+  score:     {{ session_data|safe }}.score || 0,
+  undoUsed:  {{ session_data|safe }}.undo_used || false,
+  bestScore: {{ best_score|default:0 }},
+  theme:     '{{ theme }}',
+  token:     '{{ session_token }}',
+};
+window.UNLOCKED_ACH = {{ achievements|safe }};
 </script>
 <script src="{% static 'js/game.js' %}"></script>
 <script>
-const THEME_BG = {
-  dark:'#1a1a2e', light:'#faf8ef', neon:'#000', galaxy:'#0a001a',
-  fire:'#1a0500', ice:'#001a2e', cyberpunk:'#0a0a0f', golden:'#1a1200', retro:'#1a0a00'
-};
-
-const ACHIEVEMENT_DEFS = [
-  {id:'first',name:'First Merge',icon:'🔰'},
-  {id:'f64',name:'Reach 64',icon:'🥉'},
-  {id:'f128',name:'Reach 128',icon:'🥈'},
-  {id:'f256',name:'Reach 256',icon:'🥇'},
-  {id:'f512',name:'Reach 512',icon:'💎'},
-  {id:'f2048',name:'LEGEND 2048',icon:'👑'},
-  {id:'s10k',name:'Score 10K',icon:'⭐'},
-  {id:'s100k',name:'Score 100K',icon:'🌟'},
-];
-
-// Rebuild ach strip dynamically
-const achStrip = document.getElementById('ach-strip');
-const unlockedAch = {{ achievements|safe }};
-if (achStrip) {
-  achStrip.innerHTML = '';
-  ACHIEVEMENT_DEFS.forEach(a => {
-    const pill = document.createElement('div');
-    pill.className = 'ach-pill' + (unlockedAch.includes(a.name) ? ' unlocked' : '');
-    pill.id = 'ach-' + a.id;
-    pill.textContent = a.icon + ' ' + a.name;
-    achStrip.appendChild(pill);
-  });
+// Theme picker
+function openTheme() {
+  document.getElementById('theme-overlay').classList.add('open');
+  document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
+  const cur = document.getElementById('tc-' + (game ? game.theme : 'dark'));
+  if (cur) cur.classList.add('active');
 }
-
-function showThemePicker() {
-  document.getElementById('theme-overlay').style.display = 'flex';
-  document.querySelectorAll('.theme-btn').forEach(b => {
-    b.classList.toggle('active', b.id === 'theme-' + (game ? game.theme : 'dark'));
-  });
-}
-
-function selectTheme(t) {
+function pickTheme(t) {
   if (game) game.applyTheme(t);
-  document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
-  const btn = document.getElementById('theme-' + t);
-  if (btn) btn.classList.add('active');
+  document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
+  const el = document.getElementById('tc-' + t);
+  if (el) el.classList.add('active');
 }
 
-function showSettings() {
-  document.getElementById('settings-overlay').style.display = 'flex';
+// Settings
+function openSettings() {
+  document.getElementById('settings-overlay').classList.add('open');
 }
 
-function claimDailyReward() {
+// Close game overlay but keep playing
+function closeOverlay() {
+  document.getElementById('game-overlay').classList.remove('open');
+}
+
+// Claim daily from inside the game
+function claimDailyInGame() {
   fetch('{% url "rewards:daily" %}', {
     method: 'POST',
-    headers: { 'X-CSRFToken': window.GAME_CSRF, 'Content-Type': 'application/json' }
+    headers: {'X-CSRFToken': window.GAME_CSRF, 'Content-Type': 'application/json'}
   }).then(r => r.json()).then(d => {
     if (d.coins_earned) {
-      game.showNotification(`🎁 Daily reward! +${d.coins_earned} coins! Streak: ${d.streak} 🔥`);
-      const coinEl = document.getElementById('header-coins');
-      if (coinEl) coinEl.textContent = d.new_coins;
+      game.showToast('🎁 +' + d.coins_earned + ' coins! Streak ' + d.streak + ' days');
+      document.getElementById('coin-disp').textContent = d.new_coins;
+      document.getElementById('nav-coins').textContent = d.new_coins;
+      document.getElementById('coin-lbl').textContent = 'Coins';
     } else {
-      game.showNotification('⏰ Already claimed today! Come back tomorrow.');
+      game.showToast(d.error || 'Already claimed today');
     }
   });
 }
+
+// Mute icon swap
+document.addEventListener('DOMContentLoaded', () => {
+  const muteBtn = document.getElementById('mute-btn');
+  const origClick = muteBtn.onclick;
+  muteBtn.onclick = function() {
+    if (game) game.toggleMute();
+    updateMuteIcon();
+  };
+  function updateMuteIcon() {
+    const muted = game && game.muted;
+    document.getElementById('mute-icon').innerHTML = muted
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"/>';
+  }
+  setInterval(updateMuteIcon, 500);
+});
 </script>
 {% endblock %}
